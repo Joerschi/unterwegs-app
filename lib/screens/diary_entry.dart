@@ -10,6 +10,7 @@ import '../gallery.dart';
 import '../models.dart';
 import '../steps.dart';
 import '../storage.dart';
+import '../theme.dart';
 import 'share_card.dart';
 import 'tour_detail.dart';
 import 'tracking.dart';
@@ -179,11 +180,12 @@ class _DiaryEntryScreenState extends State<DiaryEntryScreen> {
     if (!mounted) return;
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => ShareCardScreen(
-        title: _tours.isNotEmpty ? _tours.first.displayTitle : '${e.mood} ${fmtLongDate(e.date).split(', ').last}'.trim(),
+        title: _tours.isNotEmpty ? _tours.first.displayTitle : fmtLongDate(e.date).split(', ').last,
         subtitle: _tours.isNotEmpty ? fmtLongDate(e.date) : '',
         facts: facts,
         photos: files,
         text: e.text,
+        sticker: e.mood,
       ),
     ));
   }
@@ -210,22 +212,44 @@ class _DiaryEntryScreenState extends State<DiaryEntryScreen> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                // Stimmung
-                Wrap(
-                  spacing: 4,
-                  children: [
-                    for (final m in moods)
-                      ChoiceChip(
-                        label: Text(m, style: const TextStyle(fontSize: 20)),
-                        selected: e.mood == m,
-                        showCheckmark: false,
-                        onSelected: (s) {
-                          setState(() => e.mood = s ? m : '');
+                // Stimmung (eigene Sticker)
+                Text('WIE WAR DEIN TAG?', style: Brand.kicker()),
+                const SizedBox(height: 6),
+                SizedBox(
+                  height: 82,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: Stickers.all.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 6),
+                    itemBuilder: (_, i) {
+                      final m = Stickers.all[i];
+                      final sel = e.mood == m;
+                      return GestureDetector(
+                        onTap: () {
+                          setState(() => e.mood = sel ? '' : m);
                           _save();
                         },
-                      ),
-                  ],
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 150),
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: sel ? Brand.orange : Colors.transparent, width: 3),
+                          ),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            AnimatedScale(
+                              scale: sel ? 1.0 : 0.85,
+                              duration: const Duration(milliseconds: 150),
+                              child: Sticker(m, size: 54),
+                            ),
+                          ]),
+                        ),
+                      );
+                    },
+                  ),
                 ),
+                if (e.mood.isNotEmpty && Stickers.labels[e.mood] != null)
+                  Text(Stickers.labels[e.mood]!.toUpperCase(), style: Brand.kicker(size: 11)),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _text,
@@ -260,7 +284,7 @@ class _DiaryEntryScreenState extends State<DiaryEntryScreen> {
 
                 // Fotos
                 Row(children: [
-                  Text('Fotos', style: tt.titleMedium),
+                  Text('FOTOS', style: tt.titleMedium),
                   const Spacer(),
                   TextButton.icon(
                     onPressed: _addFromGallery,
@@ -301,7 +325,7 @@ class _DiaryEntryScreenState extends State<DiaryEntryScreen> {
                 const SizedBox(height: 16),
 
                 // Touren
-                Text('Touren', style: tt.titleMedium),
+                Text('TOUREN', style: tt.titleMedium),
                 const SizedBox(height: 4),
                 if (_tours.isEmpty)
                   Text('Keine Tour an diesem Tag.', style: tt.bodySmall),

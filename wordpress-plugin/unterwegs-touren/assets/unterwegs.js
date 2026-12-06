@@ -22,12 +22,12 @@
       var map = L.map(box, { layers: [swisstopo], scrollWheelZoom: false });
       L.control.layers({ 'Landeskarte': swisstopo, 'Luftbild': luftbild, 'OpenStreetMap': osm }).addTo(map);
 
-      var line = L.polyline(data.track, { color: '#c62828', weight: 4, opacity: 0.9 }).addTo(map);
+      var line = L.polyline(data.track, { color: '#FF6138', weight: 4, opacity: 0.9 }).addTo(map);
       var dot = function (color) {
         return { radius: 7, color: '#fff', weight: 3, fillColor: color, fillOpacity: 1 };
       };
-      L.circleMarker(data.track[0], dot('#2e7d32')).addTo(map).bindTooltip('Start');
-      L.circleMarker(data.track[data.track.length - 1], dot('#222')).addTo(map).bindTooltip('Ziel');
+      L.circleMarker(data.track[0], dot('#FD7906')).addTo(map).bindTooltip('Start');
+      L.circleMarker(data.track[data.track.length - 1], dot('#0F1012')).addTo(map).bindTooltip('Ziel');
 
       (data.photos || []).forEach(function (p) {
         if (!p.thumb) return;

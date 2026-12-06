@@ -5,6 +5,7 @@ import '../gallery.dart';
 import '../models.dart';
 import '../storage.dart';
 import 'diary_entry.dart';
+import '../theme.dart';
 import 'settings.dart';
 
 class DiaryListScreen extends StatefulWidget {
@@ -85,7 +86,7 @@ class _DiaryListScreenState extends State<DiaryListScreen> {
                 decoration: const InputDecoration(hintText: 'Im Tagebuch suchen', border: InputBorder.none),
                 onChanged: (v) => setState(() => _query = v),
               )
-            : const Text('Tagebuch'),
+            : const Text('TAGEBUCH'),
         actions: [
           IconButton(
             icon: Icon(_searching ? Icons.close : Icons.search),
@@ -142,9 +143,8 @@ class _DiaryListScreenState extends State<DiaryListScreen> {
                             Padding(
                               padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
                               child: Text(
-                                fmtLongDate(e.date).split(', ').last.split(' ').skip(1).join(' '),
-                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                    color: Theme.of(context).colorScheme.primary),
+                                fmtLongDate(e.date).split(', ').last.split(' ').skip(1).join(' ').toUpperCase(),
+                                style: Brand.kicker(size: 13),
                               ),
                             ),
                           _EntryCard(entry: e, tours: tours, onTap: () => _open(e.date)),
@@ -202,7 +202,7 @@ class _EntryCard extends StatelessWidget {
                   children: [
                     Row(children: [
                       Expanded(child: Text(fmtLongDate(e.date), style: tt.titleSmall)),
-                      if (e.mood.isNotEmpty) Text(e.mood, style: const TextStyle(fontSize: 20)),
+                      if (e.mood.isNotEmpty) Sticker(e.mood, size: 34),
                     ]),
                     if (preview.isNotEmpty) ...[
                       const SizedBox(height: 4),

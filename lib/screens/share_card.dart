@@ -6,6 +6,8 @@ import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../theme.dart';
+
 /// Erzeugt ein Story-Bild (9:16) für WhatsApp-Status oder Instagram-Story
 /// und öffnet das Teilen-Menü von Android.
 class ShareCardScreen extends StatefulWidget {
@@ -14,6 +16,7 @@ class ShareCardScreen extends StatefulWidget {
   final List<String> facts;
   final List<File> photos;
   final String text;
+  final String sticker;
 
   const ShareCardScreen({
     super.key,
@@ -22,6 +25,7 @@ class ShareCardScreen extends StatefulWidget {
     this.facts = const [],
     this.photos = const [],
     this.text = '',
+    this.sticker = '',
   });
 
   @override
@@ -32,6 +36,7 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
   final _key = GlobalKey();
   int _photo = 0;
   bool _showText = false;
+  late String _sticker = widget.sticker;
   bool _busy = false;
 
   Future<void> _share() async {
@@ -73,10 +78,35 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
                       subtitle: widget.subtitle,
                       facts: widget.facts,
                       text: _showText ? widget.text : '',
+                      sticker: _sticker,
                     ),
                   ),
                 ),
               ),
+            ),
+          ),
+          SizedBox(
+            height: 52,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                for (final s in ['', ...Stickers.all])
+                  GestureDetector(
+                    onTap: () => setState(() => _sticker = s),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: _sticker == s ? Brand.orange : Colors.transparent, width: 3),
+                      ),
+                      child: s.isEmpty
+                          ? const SizedBox(width: 40, height: 40, child: Icon(Icons.block))
+                          : Sticker(s, size: 40),
+                    ),
+                  ),
+              ],
             ),
           ),
           if (widget.text.trim().isNotEmpty)
@@ -117,7 +147,8 @@ class _Card extends StatelessWidget {
   final File? photo;
   final String title, subtitle, text;
   final List<String> facts;
-  const _Card({this.photo, required this.title, required this.subtitle, required this.facts, required this.text});
+  final String sticker;
+  const _Card({this.photo, required this.title, required this.subtitle, required this.facts, required this.text, this.sticker = ''});
 
   @override
   Widget build(BuildContext context) {
@@ -148,6 +179,8 @@ class _Card extends StatelessWidget {
               ),
             ),
           ),
+          if (sticker.isNotEmpty)
+            Positioned(top: 18 * u, right: 18 * u, child: Sticker(sticker, size: 92 * u)),
           Padding(
             padding: EdgeInsets.all(22 * u),
             child: Column(
@@ -155,11 +188,14 @@ class _Card extends StatelessWidget {
               children: [
                 const Spacer(),
                 if (subtitle.isNotEmpty)
-                  Text(subtitle,
-                      style: TextStyle(color: Colors.white70, fontSize: 14 * u, fontWeight: FontWeight.w500)),
-                Text(title,
-                    style: TextStyle(
-                        color: Colors.white, fontSize: 28 * u, fontWeight: FontWeight.w800, height: 1.1)),
+                  Container(
+                    margin: EdgeInsets.only(bottom: 8 * u),
+                    padding: EdgeInsets.symmetric(horizontal: 8 * u, vertical: 3 * u),
+                    color: Brand.orange,
+                    child: Text(subtitle.toUpperCase(),
+                        style: Brand.kicker(size: 11 * u).copyWith(color: Colors.white)),
+                  ),
+                Text(title.toUpperCase(), style: Brand.headline(30 * u, color: Colors.white).copyWith(height: 1.05)),
                 if (text.trim().isNotEmpty) ...[
                   SizedBox(height: 10 * u),
                   Text(text.trim(),
@@ -188,12 +224,7 @@ class _Card extends StatelessWidget {
                   ),
                 ],
                 SizedBox(height: 16 * u),
-                Text('howeverto.me',
-                    style: TextStyle(
-                        color: const Color(0xFFFF7A3D),
-                        fontSize: 13 * u,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5)),
+                Text('HOWEVERTO.ME', style: Brand.kicker(size: 13 * u)),
               ],
             ),
           ),

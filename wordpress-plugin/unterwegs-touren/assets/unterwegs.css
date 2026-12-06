@@ -8,12 +8,13 @@
   padding: 0;
 }
 .unterwegs-stats > div {
-  background: rgba(46, 107, 63, .08);
+  background: #F4F5F6;
   border-radius: 8px;
   padding: .6em .8em;
 }
-.unterwegs-stats dt { font-size: .8em; opacity: .75; margin: 0; }
-.unterwegs-stats dd { font-size: 1.15em; font-weight: 600; margin: 0; }
+.unterwegs-stats > div { border-left: 3px solid #FF6138; }
+.unterwegs-stats dt { font-size: .72em; margin: 0; color: #FD7906; text-transform: uppercase; letter-spacing: 2px; font-weight: 700; font-family: 'Roboto Condensed', Roboto, sans-serif; }
+.unterwegs-stats dd { font-size: 1.25em; font-weight: 800; margin: 0; color: #0F1012; font-family: 'Roboto Condensed', Roboto, sans-serif; }
 
 .unterwegs-map {
   height: 420px;
@@ -33,10 +34,10 @@
 
 .unterwegs-profile { margin: 1em 0 .5em; }
 .unterwegs-profile svg { width: 100%; height: auto; display: block; }
-.unterwegs-profile .area { fill: rgba(46, 107, 63, .18); }
-.unterwegs-profile .line { fill: none; stroke: #2e6b3f; stroke-width: 2; }
+.unterwegs-profile .area { fill: rgba(255, 97, 56, .15); }
+.unterwegs-profile .line { fill: none; stroke: #FF6138; stroke-width: 2; }
 .unterwegs-profile .axis { stroke: currentColor; opacity: .25; }
 .unterwegs-profile text { font-size: 12px; fill: currentColor; opacity: .7; }
 .unterwegs-profile figcaption { font-size: .85em; opacity: .7; text-align: center; }
 
-.unterwegs-gpx { font-size: .95em; }
+.unterwegs-gpx a { display: inline-block; background: #FF6138; color: #fff; padding: .5em 1em; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; text-decoration: none; font-size: .85em; }

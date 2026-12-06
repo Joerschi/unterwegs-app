@@ -87,7 +87,7 @@ class _TourMapState extends State<TourMap> {
             PolylineLayer(
               polylines: [
                 for (final s in _segments)
-                  Polyline(points: s, strokeWidth: 5, color: Colors.red.shade700),
+                  Polyline(points: s, strokeWidth: 5, color: const Color(0xFFFF6138)),
               ],
             ),
             MarkerLayer(

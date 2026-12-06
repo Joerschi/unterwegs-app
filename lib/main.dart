@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'lock.dart';
+import 'theme.dart';
 import 'screens/root.dart';
 
 void main() {
@@ -13,19 +14,11 @@ class UnterwegsApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF2E6B3F); // Waldgrün
     return MaterialApp(
       title: 'Unterwegs',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: seed),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme:
-            ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark),
-        useMaterial3: true,
-      ),
+      theme: Brand.theme(Brightness.light),
+      darkTheme: Brand.theme(Brightness.dark),
       builder: (context, child) => LockGate(child: child ?? const SizedBox()),
       home: const RootScreen(),
     );

@@ -83,7 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Unterwegs'),
+        title: const Text('TOUREN'),
         actions: [
           PopupMenuButton<String>(
             tooltip: 'Importieren',
