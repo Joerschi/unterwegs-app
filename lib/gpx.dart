@@ -10,6 +10,30 @@ class Gpx {
   static final _seg = RegExp(r'<(?:\w+:)?trkseg\b');
   static final _name = RegExp(r'<(?:\w+:)?name>\s*(?:<!\[CDATA\[)?([^<\]]+)');
 
+  static final _cad = RegExp(r'<(?:\w+:)?cad>\s*(\d+)');
+
+  /// Schritte aus der Kadenz (Schritte pro Minute), z. B. in GPX von Samsung Health.
+  /// Gibt null zurück, wenn die Datei keine Kadenz enthält.
+  static int? steps(String xml) {
+    double total = 0;
+    var found = false;
+    DateTime? last;
+    int? lastCad;
+    for (final m in _pt.allMatches(xml)) {
+      final body = m.group(4) ?? '';
+      final t = DateTime.tryParse(_time.firstMatch(body)?.group(1) ?? '');
+      final c = int.tryParse(_cad.firstMatch(body)?.group(1) ?? '');
+      if (t != null && last != null && lastCad != null) {
+        final dt = t.difference(last).inMilliseconds / 1000;
+        if (dt > 0 && dt < 30) total += lastCad * dt / 60;
+      }
+      if (c != null) found = true;
+      last = t ?? last;
+      lastCad = c ?? lastCad;
+    }
+    return found && total > 0 ? total.round() : null;
+  }
+
   static String? name(String xml) => _name.firstMatch(xml)?.group(1)?.trim();
 
   static List<TrackPoint> parse(String xml) {

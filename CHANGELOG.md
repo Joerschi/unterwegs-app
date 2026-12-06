@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.1
+- GPX zu einer Tour hinzufügen übernimmt Distanz, Höhenmeter und Zeit der echten Strecke; Schritte werden aus der Kadenz der GPX-Datei berechnet (Samsung Health)
+
 ## 1.9.0
 - Längere Textvorschläge mit Zwischenüberschriften (## Überschrift) und **fett** im Beitrag
 - Plugin 1.7.3: Steckbrief, Karte und Galerie sind gleich breit wie Text und Info-Leiste

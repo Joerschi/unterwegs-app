@@ -227,10 +227,16 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
   Future<void> _addGpx() async {
     final r = await pickGpx(context);
     if (r == null) return;
-    final (pts, _) = r;
+    final (pts, _, gpxSteps) = r;
     t.points
       ..clear()
       ..addAll(pts);
+    // Samsung-Health-Werte gelten fürs ganze Training (inkl. Bahn/Bus) –
+    // mit GPX zählen die Werte der aufgezeichneten Strecke.
+    if (gpxSteps != null) {
+      t.importSteps = gpxSteps;
+      _steps = gpxSteps;
+    }
     try {
       await ElevationService.correct(t);
     } catch (_) {}

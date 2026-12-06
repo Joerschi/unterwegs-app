@@ -196,7 +196,7 @@ class _ImportWorkoutsScreenState extends State<ImportWorkoutsScreen> {
 }
 
 /// GPX-Datei auswählen und einlesen. Gibt null zurück, wenn abgebrochen.
-Future<(List<TrackPoint>, String?)?> pickGpx(BuildContext context) async {
+Future<(List<TrackPoint>, String?, int?)?> pickGpx(BuildContext context) async {
   final res = await FilePicker.platform.pickFiles(type: FileType.any);
   final path = res?.files.single.path;
   if (path == null) return null;
@@ -204,7 +204,7 @@ Future<(List<TrackPoint>, String?)?> pickGpx(BuildContext context) async {
     final xml = await File(path).readAsString();
     final pts = Gpx.parse(xml);
     if (pts.length < 2) throw const FormatException('keine Trackpunkte gefunden');
-    return (pts, Gpx.name(xml));
+    return (pts, Gpx.name(xml), Gpx.steps(xml));
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context)
@@ -244,6 +244,7 @@ Future<List<Tour>> importGpxAsTours(BuildContext context) async {
         points: pts,
         finished: true,
         source: 'GPX',
+        importSteps: Gpx.steps(xml),
       );
       try {
         await ElevationService.correct(t);
