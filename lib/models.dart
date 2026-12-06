@@ -137,6 +137,12 @@ class Tour {
   int? wpSuggestId;
   String? wpSuggestTitle;
 
+  /// Letzte Änderung des Beitrags auf der Webseite (modified_gmt) beim letzten Abgleich
+  String? wpModified;
+
+  /// Text nach dem ersten Hochladen nur noch in WordPress bearbeiten
+  bool textOnlyInWp;
+
   Tour({
     required this.id,
     this.title = '',
@@ -165,6 +171,8 @@ class Tour {
     this.wpExisting = false,
     this.wpSuggestId,
     this.wpSuggestTitle,
+    this.wpModified,
+    this.textOnlyInWp = false,
   })  : points = points ?? [],
         photos = photos ?? [];
 
@@ -207,6 +215,8 @@ class Tour {
         'wpExisting': wpExisting,
         'wpSuggestId': wpSuggestId,
         'wpSuggestTitle': wpSuggestTitle,
+        'wpModified': wpModified,
+        'textOnlyInWp': textOnlyInWp,
       };
 
   factory Tour.fromJson(Map<String, dynamic> j) => Tour(
@@ -241,6 +251,8 @@ class Tour {
         wpExisting: (j['wpExisting'] as bool?) ?? false,
         wpSuggestId: j['wpSuggestId'] as int?,
         wpSuggestTitle: j['wpSuggestTitle'] as String?,
+        wpModified: j['wpModified'] as String?,
+        textOnlyInWp: (j['textOnlyInWp'] as bool?) ?? false,
       );
 
   bool get hasTrack => points.length >= 2;

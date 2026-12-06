@@ -154,6 +154,65 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
       _snack('Bitte zuerst in den Einstellungen (Zahnrad) die Webseite verbinden.');
       return;
     }
+
+    // Änderungs-Check: wurde der Beitrag in WordPress seit dem letzten Hochladen geändert?
+    var dataOnly = false;
+    if (t.wpPostId != null && !t.wpExisting) {
+      if (t.textOnlyInWp) {
+        dataOnly = true;
+      } else {
+        WpRaw? raw;
+        try {
+          raw = await WpClient(s).fetchRaw(t.wpPostId!);
+        } catch (_) {
+          raw = null; // Beitrag nicht erreichbar → normal weiter
+        }
+        if (!mounted) return;
+        if (raw != null && raw.modified != t.wpModified) {
+          final choice = await showDialog<String>(
+            context: context,
+            builder: (c) => AlertDialog(
+              title: const Text('Beitrag wurde auf der Webseite geändert'),
+              content: Text(t.wpModified == null
+                  ? 'Ich weiss nicht sicher, ob du den Beitrag in WordPress bearbeitet hast. Wie soll ich vorgehen?'
+                  : 'Seit dem letzten Hochladen wurde der Beitrag in WordPress bearbeitet. Wie soll ich vorgehen?'),
+              actionsOverflowDirection: VerticalDirection.down,
+              actionsOverflowButtonSpacing: 6,
+              actions: [
+                FilledButton(
+                  onPressed: () => Navigator.pop(c, 'data'),
+                  child: const Text('Nur Tourdaten und Fotos aktualisieren'),
+                ),
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(c, 'pull'),
+                  child: const Text('Text aus WordPress in die App holen'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(c, 'overwrite'),
+                  child: Text('Trotzdem überschreiben', style: TextStyle(color: Theme.of(c).colorScheme.error)),
+                ),
+                TextButton(onPressed: () => Navigator.pop(c), child: const Text('Abbrechen')),
+              ],
+            ),
+          );
+          if (choice == null) return;
+          if (choice == 'pull') {
+            setState(() {
+              t.title = raw!.title;
+              t.text = WpClient.contentToText(raw.content);
+              t.wpModified = raw.modified;
+              _title.text = t.title;
+              _text.text = t.text;
+            });
+            await TourStore.instance.save(t);
+            _snack('Text aus WordPress übernommen ✓');
+            return;
+          }
+          dataOnly = choice == 'data';
+        }
+      }
+    }
+    if (!mounted) return;
     final status = ValueNotifier<String>('Verbindung wird aufgebaut …');
     showDialog<void>(
       context: context,
@@ -195,7 +254,8 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
     }
     try {
       final (id, link) =
-          await client.publishTour(t, publish: _publish, steps: _steps, onStatus: (v) => status.value = v);
+          await client.publishTour(t,
+              publish: _publish, steps: _steps, dataOnly: dataOnly, onStatus: (v) => status.value = v);
       t.wpPostId = id;
       t.wpLink = link;
       await TourStore.instance.save(t);
@@ -692,6 +752,17 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                       ),
                     ),
                   ),
+                if (t.isShared && !t.wpExisting)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Text nur in WordPress bearbeiten'),
+                    subtitle: const Text('Beim Aktualisieren schickt die App nur noch Tourdaten und Fotos – dein Text bleibt sicher.'),
+                    value: t.textOnlyInWp,
+                    onChanged: (v) {
+                      setState(() => t.textOnlyInWp = v);
+                      TourStore.instance.save(t);
+                    },
+                  ),
                 if (!t.wpExisting)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -708,7 +779,9 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                     icon: const Icon(Icons.cloud_upload_outlined),
                     label: Text(t.wpExisting
                         ? 'Strecke im Beitrag aktualisieren'
-                        : t.wpPostId == null
+                        : t.textOnlyInWp
+                            ? 'Tourdaten und Fotos aktualisieren'
+                            : t.wpPostId == null
                             ? 'Auf die Webseite hochladen'
                             : 'Beitrag aktualisieren'),
                   ),

@@ -5,6 +5,10 @@
 - Neuer Shortcode `[unterwegs_galerie ids="…"]` für Beiträge ohne Elementor
 - Weltkarte „Wo ich schon war“: neue Touren bekommen automatisch einen Punkt und eine Kachel
 
+## 2.2.0
+- Schutz vor Überschreiben: Vor dem Aktualisieren prüft die App, ob der Beitrag in WordPress geändert wurde, und fragt nach (nur Daten aktualisieren / Text aus WordPress holen / überschreiben)
+- Neue Einstellung pro Tour: „Text nur in WordPress bearbeiten“ – danach schickt die App nur noch Tourdaten und Fotos
+
 ## 2.1.0
 - Neuer Bildschirm „Mit Webseite abgleichen“ (Menü ⋮ im Tagebuch): Vorschläge werden in der Tour gespeichert und gehen nicht mehr verloren
 - Einzeln bestätigen (✓), verwerfen (✕), anderen Beitrag wählen oder alle auf einmal verknüpfen

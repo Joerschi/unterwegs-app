@@ -42,6 +42,11 @@ class WpPost {
   }
 }
 
+class WpRaw {
+  final String title, content, modified, status;
+  WpRaw(this.title, this.content, this.modified, this.status);
+}
+
 class WpClient {
   final WpSettings s;
   WpClient(this.s);
@@ -123,6 +128,7 @@ class WpClient {
     Tour t, {
     required bool publish,
     int? steps,
+    bool dataOnly = false,
     void Function(String status)? onStatus,
   }) async {
     // 1. Fotos
@@ -145,12 +151,12 @@ class WpClient {
     onStatus?.call('Beitrag wird erstellt …');
     final stats = t.stats;
     final body = {
-      'title': t.displayTitle,
-      'content': _buildContent(t),
-      'status': publish ? 'publish' : 'draft',
+      if (!dataOnly) 'title': t.displayTitle,
+      if (!dataOnly) 'content': _buildContent(t),
+      if (!dataOnly || publish) 'status': publish ? 'publish' : 'draft',
       // neue Beiträge bekommen das Datum der Tour (wichtig bei alten Touren)
       if (t.wpPostId == null) 'date': _wpDate(t.stats.start ?? t.created),
-      if (categories.isNotEmpty) 'categories': categories,
+      if (categories.isNotEmpty && !dataOnly) 'categories': categories,
       if (t.photos.isNotEmpty) 'featured_media': t.photos.first.wpId,
       'meta': {
         'unterwegs_track': jsonEncode(_simplify(t.points)),
@@ -187,6 +193,7 @@ class WpClient {
     if (r.statusCode != 200 && r.statusCode != 201) _fail(r);
     final j = jsonDecode(r.body) as Map<String, dynamic>;
     t.wpStatus = (j['status'] as String?) ?? (publish ? 'publish' : 'draft');
+    t.wpModified = j['modified_gmt'] as String?;
     return (j['id'] as int, (j['link'] as String?) ?? _base);
   }
 
@@ -218,7 +225,36 @@ class WpClient {
     t.wpPostId = postId;
     t.wpLink = j['link'] as String?;
     t.wpStatus = (j['status'] as String?) ?? 'publish';
+    t.wpModified = j['modified_gmt'] as String?;
     t.wpExisting = true;
+  }
+
+  /// Aktueller Stand eines Beitrags (für den Änderungs-Check)
+  Future<WpRaw> fetchRaw(int id) async {
+    final r = await http
+        .get(_u('/wp/v2/posts/$id', {'context': 'edit', '_fields': 'id,title,content,modified_gmt,status'}),
+            headers: _auth)
+        .timeout(const Duration(seconds: 30));
+    if (r.statusCode != 200) _fail(r);
+    final j = jsonDecode(r.body) as Map<String, dynamic>;
+    String raw(dynamic v) => v is Map ? ((v['raw'] ?? v['rendered']) as String? ?? '') : '';
+    return WpRaw(raw(j['title']), raw(j['content']), (j['modified_gmt'] as String?) ?? '', (j['status'] as String?) ?? '');
+  }
+
+  /// Beitragsinhalt (Blöcke/HTML) zurück in App-Text: ## Überschrift, **fett**, Absätze
+  static String contentToText(String html) {
+    var s = html;
+    s = s.replaceAll(RegExp(r'<!--.*?-->', dotAll: true), '');
+    s = s.replaceAll(RegExp(r'\[unterwegs_(kopf|tour)[^\]]*\]'), '');
+    s = s.replaceAllMapped(RegExp(r'<h[1-6][^>]*>(.*?)</h[1-6]>', dotAll: true), (m) => '\n\n## ${m[1]!.trim()}\n\n');
+    s = s.replaceAllMapped(RegExp(r'<(strong|b)>(.*?)</\1>', dotAll: true), (m) => '**${m[2]}**');
+    s = s.replaceAll(RegExp(r'<br\s*/?>'), '\n');
+    s = s.replaceAll(RegExp(r'</p>'), '\n\n');
+    s = s.replaceAll(RegExp(r'<[^>]+>'), '');
+    const ent = {'&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#039;': "'", '&#8217;': '’', '&#8211;': '–', '&nbsp;': ' '};
+    ent.forEach((k, v) => s = s.replaceAll(k, v));
+    s = s.split('\n').map((l) => l.trim()).join('\n');
+    return s.replaceAll(RegExp(r'\n{3,}'), '\n\n').trim();
   }
 
   /// Beiträge rund um ein Datum (für den Abgleich beim Import)
