@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.1
+- Zwischenüberschriften werden sauber vom Absatz getrennt, auch ohne Leerzeile; **fett** in Überschriften entfernt
+- Plugin 1.7.4: Text im Beitrag nicht mehr eingerückt (Theme-Abstand aufgehoben)
+
 ## 2.0.0
 - Tagebuch und Touren in einer Zeitleiste: jeder Tag mit Eintrag, Fotos und Touren
 - Filter: Wandern, Motorrad, Urlaub, Einträge, Auf der Webseite, Privat

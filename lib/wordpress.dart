@@ -377,20 +377,34 @@ class WpClient {
   static String _buildContent(Tour t) {
     final b = StringBuffer();
     b.writeln('<!-- wp:shortcode -->\n[unterwegs_kopf]\n<!-- /wp:shortcode -->\n');
-    for (final para in t.text.trim().split(RegExp(r'\n\s*\n'))) {
-      if (para.trim().isEmpty || para.trim() == '---') continue;
-      final line = para.trim();
-      if (line.startsWith('## ')) {
-        b.writeln('<!-- wp:heading {"level":3} -->');
-        b.writeln('<h3 class="wp-block-heading">${_esc(line.substring(3).trim())}</h3>');
-        b.writeln('<!-- /wp:heading -->\n');
-        continue;
-      }
+    // Zeilenweise: „## “ = Zwischenüberschrift, Leerzeile = neuer Absatz
+    final para = <String>[];
+    void flush() {
+      final txt = para.join('\n').trim();
+      para.clear();
+      if (txt.isEmpty || txt == '---') return;
       b.writeln('<!-- wp:paragraph -->');
-      b.writeln('<p>${_bold(_esc(line)).replaceAll('\n', '<br>')}</p>');
+      b.writeln('<p>${_bold(_esc(txt)).replaceAll('\n', '<br>')}</p>');
       b.writeln('<!-- /wp:paragraph -->\n');
     }
+
+    for (final raw in t.text.split('\n')) {
+      final line = raw.trimRight();
+      if (line.trim().startsWith('## ')) {
+        flush();
+        final h = line.trim().substring(3).replaceAll('**', '').trim();
+        b.writeln('<!-- wp:heading {"level":3} -->');
+        b.writeln('<h3 class="wp-block-heading">${_esc(h)}</h3>');
+        b.writeln('<!-- /wp:heading -->\n');
+      } else if (line.trim().isEmpty) {
+        flush();
+      } else {
+        para.add(line.trim());
+      }
+    }
+    flush();
     b.writeln('<!-- wp:shortcode -->\n[unterwegs_tour]\n<!-- /wp:shortcode -->');
     return b.toString();
   }
+
 }
