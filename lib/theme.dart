@@ -81,7 +81,7 @@ class Brand {
 /// Eigene Sticker im Stil der Webseite (assets/stickers/*.svg)
 class Stickers {
   static const moods = ['mood_mega', 'mood_zwinker', 'mood_passt', 'mood_muede', 'mood_mies'];
-  static const extras = ['peace', 'gipfel', 'kreuz', 'schuh', 'toeff', 'pass', 'helm51', 'ok', 'sonne', 'bass'];
+  static const extras = ['peace', 'ok', 'helm51', 'gipfel', 'kreuz', 'schuh', 'toeff', 'pass', 'sonne', 'bass'];
   static const all = [...moods, ...extras];
   static const labels = {
     'mood_mega': 'Mega',
@@ -95,7 +95,7 @@ class Stickers {
     'schuh': 'Wandern',
     'toeff': 'Töff',
     'pass': 'Pass',
-    'helm51': 'Helm 51',
+    'helm51': 'Hallo',
     'ok': 'Alles OK',
     'sonne': 'Gute Laune',
     'bass': 'Bass',

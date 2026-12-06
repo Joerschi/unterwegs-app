@@ -1,13 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
 <defs><clipPath id="c"><circle cx="128" cy="128" r="116"/></clipPath></defs>
 <circle cx="128" cy="128" r="126" fill="#FFFFFF"/>
-<circle cx="128" cy="128" r="116" fill="#0F1012"/>
-<g clip-path="url(#c)">
-<path d="M52 150 C52 84 96 50 140 50 C188 50 214 92 214 140 L214 186 C214 200 204 208 190 208 L92 208 C70 208 52 190 52 168 Z" fill="#17181B"/>
-<path d="M70 120 C74 92 104 74 140 74 C176 74 200 96 204 128 L204 150 L86 150 C76 150 68 140 70 120 Z" fill="url(#v)"/>
-<defs><linearGradient id="v" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD84A"/><stop offset="0.5" stop-color="#FD7906"/><stop offset="1" stop-color="#C2185B"/></linearGradient></defs>
-<path d="M92 92 C110 84 130 82 150 86" stroke="#FFFFFF" stroke-width="6" opacity="0.7" fill="none" stroke-linecap="round"/>
-<path d="M60 178 L200 178" stroke="#FF6138" stroke-width="5"/>
-<text x="98" y="202" font-family="DejaVu Sans, Arial" font-weight="bold" font-style="italic" font-size="26" fill="#FF6138">51</text>
-<path d="M140 196 l40 0 M146 188 l40 0" stroke="#FF6138" stroke-width="3" opacity="0.7"/></g>
+<circle cx="128" cy="128" r="116" fill="#FF6138"/>
+<g clip-path="url(#c)"><g stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" opacity="0.55"><path d="M10 90 h40"/><path d="M0 120 h56"/><path d="M14 150 h36"/><path d="M206 100 h44"/><path d="M212 136 h40"/></g><g transform="translate(128 140) scale(0.86) translate(-128 -128) rotate(-8 128 150)">
+<path d="M18 270 C26 206 70 184 128 184 C186 184 230 206 238 270 Z" fill="#FF6138"/>
+<path d="M60 206 C80 196 100 192 116 192 L100 270 L52 270 Z" fill="#FFFFFF"/>
+<path d="M196 206 C176 196 156 192 140 192 L156 270 L204 270 Z" fill="#0F1012"/>
+<path d="M120 192 L136 192 L140 270 L116 270 Z" fill="#0F1012"/>
+<path d="M70 222 l26 -10 M66 240 l28 -10" stroke="#0F1012" stroke-width="5" stroke-linecap="round"/>
+<path d="M30 230 C40 210 60 198 84 194" stroke="#0F1012" stroke-width="6" fill="none"/>
+<path d="M226 230 C216 210 196 198 172 194" stroke="#FFFFFF" stroke-width="6" fill="none"/><defs><linearGradient id="vz" x1="0" y1="0" x2="1" y2="0.4">
+<stop offset="0" stop-color="#FFE45C"/><stop offset="0.45" stop-color="#FD7906"/><stop offset="1" stop-color="#D81B60"/></linearGradient></defs><defs><clipPath id="fo"><path d="M80 100 C84 88 100 84 128 84 C156 84 172 88 176 100 L172 134 C160 140 96 140 84 134 Z"/></clipPath></defs>
+<ellipse cx="128" cy="112" rx="72" ry="76" fill="#0F1012"/>
+<path d="M58 118 C58 70 92 38 128 38 C164 38 198 70 198 118" fill="#1C1D21"/>
+<path d="M80 100 C84 88 100 84 128 84 C156 84 172 88 176 100 L172 134 C160 140 96 140 84 134 Z" fill="url(#vz)"/><path d="M94 96 C110 90 132 90 150 94" stroke="#FFFFFF" stroke-width="5" opacity="0.7" fill="none" stroke-linecap="round"/>
+<path d="M80 100 C84 88 100 84 128 84 C156 84 172 88 176 100" stroke="#0F1012" stroke-width="5" fill="none"/>
+
+<path d="M78 138 C92 146 164 146 178 138 L170 172 C156 186 100 186 86 172 Z" fill="#1C1D21"/>
+<g fill="#0F1012"><rect x="104" y="150" width="8" height="18" rx="2"/><rect x="116" y="150" width="8" height="18" rx="2"/><rect x="132" y="150" width="8" height="18" rx="2"/><rect x="144" y="150" width="8" height="18" rx="2"/></g>
+<path d="M92 176 L164 176" stroke="#FF6138" stroke-width="3"/>
+<text x="150" y="134" font-family="DejaVu Sans, Arial" font-weight="bold" font-style="italic" font-size="12" fill="#FF6138" transform="rotate(-8 160 130)"></text>
+<g font-family="DejaVu Sans, Arial" font-weight="bold" font-style="italic" fill="#FF6138">
+<text x="66" y="150" font-size="15" transform="rotate(-24 70 150)">51</text>
+<text x="166" y="160" font-size="13" transform="rotate(24 170 156)">1031</text></g>
+<path d="M150 46 C168 52 182 64 190 80" stroke="#FF6138" stroke-width="3" fill="none" opacity="0.8"/></g><g transform="translate(206 180) rotate(16)" stroke="#FFFFFF" stroke-width="2.5" paint-order="stroke"><rect x="-20" y="-6" width="40" height="40" rx="14" fill="#16171A"/><rect x="-22" y="30" width="44" height="14" rx="4" fill="#FF6138"/><rect x="-20" y="-50" width="10" height="52" rx="5" fill="#16171A"/><rect x="-9" y="-50" width="10" height="52" rx="5" fill="#16171A"/><rect x="2" y="-50" width="10" height="52" rx="5" fill="#16171A"/><rect x="13" y="-50" width="10" height="52" rx="5" fill="#16171A"/><rect x="-34" y="-8" width="12" height="30" rx="6" fill="#16171A" transform="rotate(-30)"/></g></g>
 </svg>
