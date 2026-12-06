@@ -636,6 +636,41 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                     ),
                   ),
                 const SizedBox(height: 20),
+                if (!t.isShared && t.wpSuggestId != null)
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.manage_search),
+                      title: Text('Passender Beitrag: ${t.wpSuggestTitle ?? ''}'),
+                      subtitle: const Text('Verknüpfen ergänzt dort nur die Strecke.'),
+                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                        IconButton(
+                          tooltip: 'Verwerfen',
+                          icon: const Icon(Icons.close),
+                          onPressed: () {
+                            setState(() {
+                              t.wpSuggestId = null;
+                              t.wpSuggestTitle = null;
+                            });
+                            TourStore.instance.save(t);
+                          },
+                        ),
+                        IconButton(
+                          tooltip: 'Verknüpfen',
+                          icon: const Icon(Icons.check_circle, color: Colors.green),
+                          onPressed: () async {
+                            setState(() {
+                              t.wpPostId = t.wpSuggestId;
+                              t.wpExisting = true;
+                              t.wpSuggestId = null;
+                              t.wpSuggestTitle = null;
+                            });
+                            await TourStore.instance.save(t);
+                            _upload();
+                          },
+                        ),
+                      ]),
+                    ),
+                  ),
                 if (t.wpExisting)
                   Card(
                     child: ListTile(

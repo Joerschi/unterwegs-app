@@ -15,6 +15,7 @@ import 'mass_import.dart';
 import 'settings.dart';
 import 'tour_detail.dart';
 import 'tracking.dart';
+import 'website_match.dart';
 
 /// Ein Tag in der Zeitleiste: Tagebuch-Eintrag + Touren
 class _Day {
@@ -273,10 +274,19 @@ class _TimelineScreenState extends State<TimelineScreen> {
             }),
           ),
           IconButton(tooltip: 'Tag wählen', icon: const Icon(Icons.calendar_month_outlined), onPressed: _pickDay),
-          IconButton(
-            tooltip: 'Einstellungen',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+          PopupMenuButton<String>(
+            onSelected: (v) async {
+              if (v == 'match') {
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WebsiteMatchScreen()));
+                _reload();
+              } else if (v == 'settings') {
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'match', child: Text('Mit Webseite abgleichen')),
+              PopupMenuItem(value: 'settings', child: Text('Einstellungen')),
+            ],
           ),
         ],
         bottom: PreferredSize(
@@ -467,7 +477,9 @@ class _TourRow extends StatelessWidget {
                 ? ('🌐', Colors.green, 'online')
                 : t.isShared
                     ? ('✏️', Colors.amber.shade800, 'Entwurf')
-                    : ('🔒', Colors.grey, 'privat');
+                    : t.wpSuggestId != null
+                        ? ('🔍', Colors.blue, 'Beitrag gefunden')
+                        : ('🔒', Colors.grey, 'privat');
     return InkWell(
       onTap: onTap,
       onLongPress: onLong,
@@ -535,7 +547,9 @@ class _TourHeroCard extends StatelessWidget {
                 ? ('🌐 online', const Color(0xFF2E9E5B))
                 : t.isShared
                     ? ('✏️ Entwurf', const Color(0xFFB7791F))
-                    : ('🔒 privat', const Color(0xFF6B6F76));
+                    : t.wpSuggestId != null
+                        ? ('🔍 Beitrag gefunden', const Color(0xFF1E88C9))
+                        : ('🔒 privat', const Color(0xFF6B6F76));
     final facts = <String>[
       if (st.distance > 0) fmtDistance(st.distance),
       if (t.hasTrack && st.ascent > 0) '↑ ${st.ascent.round()} m',

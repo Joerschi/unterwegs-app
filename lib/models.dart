@@ -133,6 +133,10 @@ class Tour {
   /// es wird nur die Strecke ergänzt, der Inhalt bleibt unangetastet.
   bool wpExisting;
 
+  /// Vorschlag aus dem Abgleich (noch nicht bestätigt)
+  int? wpSuggestId;
+  String? wpSuggestTitle;
+
   Tour({
     required this.id,
     this.title = '',
@@ -159,6 +163,8 @@ class Tour {
     this.wpLink,
     this.wpStatus = '',
     this.wpExisting = false,
+    this.wpSuggestId,
+    this.wpSuggestTitle,
   })  : points = points ?? [],
         photos = photos ?? [];
 
@@ -199,6 +205,8 @@ class Tour {
         'wpLink': wpLink,
         'wpStatus': wpStatus,
         'wpExisting': wpExisting,
+        'wpSuggestId': wpSuggestId,
+        'wpSuggestTitle': wpSuggestTitle,
       };
 
   factory Tour.fromJson(Map<String, dynamic> j) => Tour(
@@ -231,6 +239,8 @@ class Tour {
         wpLink: j['wpLink'] as String?,
         wpStatus: (j['wpStatus'] as String?) ?? (j['wpPostId'] != null ? 'draft' : ''),
         wpExisting: (j['wpExisting'] as bool?) ?? false,
+        wpSuggestId: j['wpSuggestId'] as int?,
+        wpSuggestTitle: j['wpSuggestTitle'] as String?,
       );
 
   bool get hasTrack => points.length >= 2;

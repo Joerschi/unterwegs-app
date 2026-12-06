@@ -5,6 +5,11 @@
 - Neuer Shortcode `[unterwegs_galerie ids="…"]` für Beiträge ohne Elementor
 - Weltkarte „Wo ich schon war“: neue Touren bekommen automatisch einen Punkt und eine Kachel
 
+## 2.1.0
+- Neuer Bildschirm „Mit Webseite abgleichen“ (Menü ⋮ im Tagebuch): Vorschläge werden in der Tour gespeichert und gehen nicht mehr verloren
+- Einzeln bestätigen (✓), verwerfen (✕), anderen Beitrag wählen oder alle auf einmal verknüpfen
+- Touren mit Vorschlag zeigen „🔍 Beitrag gefunden“, auch in der Tour selbst
+
 ## 2.0.5
 - Sicherung wird zuverlässig gemerkt (Rückfrage, wenn Android den Erfolg nicht meldet) – keine falsche Erinnerung mehr
 

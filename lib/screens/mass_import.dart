@@ -8,8 +8,7 @@ import '../format.dart';
 import '../gpx.dart';
 import '../models.dart';
 import '../storage.dart';
-import '../wordpress.dart';
-import 'post_picker.dart';
+import 'website_match.dart';
 
 enum _State { waiting, working, added, duplicate, failed }
 
@@ -19,9 +18,6 @@ class _Item {
   _State state = _State.waiting;
   Tour? tour;
   String note = '';
-  List<WpPost> candidates = [];
-  WpPost? match;
-  bool matchChecked = false;
   _Item(this.name, this.path);
 }
 
@@ -37,7 +33,6 @@ class MassImportScreen extends StatefulWidget {
 class _MassImportScreenState extends State<MassImportScreen> {
   final List<_Item> _items = [];
   bool _running = false;
-  bool _matching = false;
   bool _correctHeights = true;
   String _type = 'auto';
   int _done = 0;
@@ -116,52 +111,6 @@ class _MassImportScreenState extends State<MassImportScreen> {
     return s;
   }
 
-  /// Sucht zu jeder neuen Tour Beiträge um dasselbe Datum.
-  Future<void> _matchWebsite() async {
-    final s = await WpSettings.load();
-    if (!s.complete) {
-      _snack('Bitte zuerst in den Einstellungen die Webseite verbinden.');
-      return;
-    }
-    setState(() => _matching = true);
-    final c = WpClient(s);
-    for (final it in _items.where((i) => i.state == _State.added && !i.matchChecked)) {
-      try {
-        final day = it.tour!.created;
-        final posts = await c.postsAround(day, days: 3);
-        posts.sort((a, b) => a.date.difference(day).abs().compareTo(b.date.difference(day).abs()));
-        it.candidates = posts;
-        // Vorschlag nur bei gleichem Tag
-        it.match = posts.where((p) => p.date.difference(day).inHours.abs() < 36).firstOrNull;
-      } catch (_) {}
-      it.matchChecked = true;
-      if (mounted) setState(() {});
-    }
-    if (mounted) setState(() => _matching = false);
-  }
-
-  /// Verknüpft Touren mit den gewählten Beiträgen und ergänzt dort die Strecke.
-  Future<void> _applyMatches() async {
-    final s = await WpSettings.load();
-    final c = WpClient(s);
-    var n = 0, failed = 0;
-    setState(() => _matching = true);
-    for (final it in _items.where((i) => i.match != null && i.tour != null && !i.tour!.wpExisting)) {
-      try {
-        await c.attachTrack(it.tour!, it.match!.id);
-        await TourStore.instance.save(it.tour!);
-        n++;
-      } catch (_) {
-        failed++;
-      }
-      if (mounted) setState(() {});
-    }
-    if (mounted) {
-      setState(() => _matching = false);
-      _snack('$n Beiträge um die Strecke ergänzt${failed > 0 ? ', $failed fehlgeschlagen' : ''}.');
-    }
-  }
-
   void _snack(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
 
   @override
@@ -170,7 +119,6 @@ class _MassImportScreenState extends State<MassImportScreen> {
     final dup = _items.where((i) => i.state == _State.duplicate).length;
     final failed = _items.where((i) => i.state == _State.failed).length;
     final waiting = _items.where((i) => i.state == _State.waiting).length;
-    final matches = _items.where((i) => i.match != null && !(i.tour?.wpExisting ?? true)).length;
     final tt = Theme.of(context).textTheme;
 
     return Scaffold(
@@ -222,25 +170,19 @@ class _MassImportScreenState extends State<MassImportScreen> {
               const Divider(height: 24),
               Text('MIT DER WEBSEITE ABGLEICHEN', style: tt.labelMedium),
               const SizedBox(height: 4),
-              Text('Gibt es zu einer Tour schon einen Beitrag? Dann ergänzt die App dort nur die Strecke – '
-                  'dein Text und deine Gestaltung bleiben, und die Tour erscheint auf der Karte der Startseite.',
+              Text('Gibt es zu den neuen Touren schon Beiträge? Die Vorschläge werden gespeichert – '
+                  'du kannst den Abgleich auch später über das Menü im Tagebuch machen.',
                   style: tt.bodySmall),
               const SizedBox(height: 8),
-              Wrap(spacing: 8, children: [
-                OutlinedButton.icon(
-                  onPressed: _matching ? null : _matchWebsite,
-                  icon: _matching
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.manage_search),
-                  label: const Text('Beiträge suchen'),
-                ),
-                if (matches > 0)
-                  FilledButton.icon(
-                    onPressed: _matching ? null : _applyMatches,
-                    icon: const Icon(Icons.link),
-                    label: Text('$matches verknüpfen'),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => WebsiteMatchScreen(
+                    tourIds: _items.where((i) => i.tour != null).map((i) => i.tour!.id).toList(),
                   ),
-              ]),
+                )),
+                icon: const Icon(Icons.manage_search),
+                label: Text('$added Touren abgleichen'),
+              ),
             ],
           ]),
         ),
@@ -268,35 +210,6 @@ class _MassImportScreenState extends State<MassImportScreen> {
                         title: Text(it.tour?.displayTitle ?? it.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                         subtitle: Text(it.note.isEmpty ? it.name : it.note),
                       ),
-                      if (it.state == _State.added && it.matchChecked)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(72, 0, 16, 8),
-                          child: it.tour!.wpExisting
-                              ? Text('✓ verknüpft mit „${it.match?.title ?? ''}“', style: tt.bodySmall)
-                              : Row(children: [
-                                  Expanded(
-                                    child: Text(
-                                      it.match != null
-                                          ? '🌐 ${it.match!.title} (${fmtDate(it.match!.date)})'
-                                          : 'Kein passender Beitrag gefunden',
-                                      style: tt.bodySmall,
-                                    ),
-                                  ),
-                                  TextButton(
-                                    onPressed: () async {
-                                      final p = await PostPicker.show(context, it.tour!.created);
-                                      if (p != null) setState(() => it.match = p);
-                                    },
-                                    child: Text(it.match == null ? 'Wählen' : 'Ändern'),
-                                  ),
-                                  if (it.match != null)
-                                    IconButton(
-                                      tooltip: 'Nicht verknüpfen',
-                                      icon: const Icon(Icons.close, size: 18),
-                                      onPressed: () => setState(() => it.match = null),
-                                    ),
-                                ]),
-                        ),
                     ]);
                   },
                 ),
