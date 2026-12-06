@@ -209,13 +209,24 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
           content: Text(_publish
               ? 'Der Beitrag ist jetzt auf deiner Webseite.'
               : 'Der Beitrag liegt als Entwurf in WordPress. Dort kannst du ihn noch anpassen und veröffentlichen.'),
+          actionsOverflowButtonSpacing: 4,
           actions: [
             TextButton(
-              onPressed: () => _launch(client.editLink(id)),
+              onPressed: () => Navigator.pop(c),
+              child: const Text('Schliessen'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(c);
+                _launch(client.editLink(id));
+              },
               child: const Text('In WordPress bearbeiten'),
             ),
             FilledButton(
-              onPressed: () => _launch(link),
+              onPressed: () {
+                Navigator.pop(c);
+                _launch(link);
+              },
               child: const Text('Ansehen'),
             ),
           ],

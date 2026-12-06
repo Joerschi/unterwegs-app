@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.0.4
+- „Entwurf gespeichert“ hat jetzt einen Schliessen-Knopf; Ansehen/Bearbeiten schliessen das Fenster
+
 ## 2.0.3
 - Filter-Chips neu gebaut: kein Überlauf und kein Abschneiden mehr (auch bei grosser Schrift)
 
