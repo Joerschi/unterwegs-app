@@ -9,6 +9,12 @@ Android-App für Wanderungen: zeichnet die Route mit GPS auf (auch bei ausgescha
 Die Datei auf dem Handy öffnen. Android fragt einmal, ob der Browser Apps installieren darf: erlauben.
 Bei jeder Änderung am Code baut GitHub automatisch eine neue Version (Reiter *Actions*).
 
+## Versionen
+
+- Die Versionsnummer steht in `pubspec.yaml` (`version: 1.4.0+1`); die Build-Nummer setzt GitHub automatisch (fortlaufend).
+- Für eine neue Version: Nummer in `pubspec.yaml` erhöhen und oben in `CHANGELOG.md` einen Abschnitt `## x.y.z` ergänzen. Der Text erscheint im Release und in der App bei „Was ist neu“.
+- Die App prüft beim Start, ob es eine neuere Version gibt (Einstellungen → Über die App).
+
 ## Webseite verbinden
 
 1. Plugin installieren: Ordner `wordpress-plugin/unterwegs-touren` als ZIP unter *Plugins → Installieren → Plugin hochladen* hochladen und aktivieren.

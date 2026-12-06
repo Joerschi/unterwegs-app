@@ -1,0 +1,26 @@
+# Changelog
+
+## 1.4.0
+- App-Versionierung: Version und Build in den Einstellungen
+- Update-Prüfung: Die App meldet sich, wenn eine neue Version bereitsteht, und zeigt, was neu ist
+- Unten wird nichts mehr von der Android-Navigationsleiste abgeschnitten
+- Touren löschen per Menü oder Wischen, optional auch den Beitrag auf der Webseite
+- Samsung-Health-Training direkt in einer Tour übernehmen
+- „Neue Tour“ fragt: aufzeichnen, aus Samsung Health oder GPX importieren
+
+## 1.3.0
+- Design wie howeverto.me (Orange/Schwarz, Roboto Condensed)
+- Eigene Sticker mit Töff-Helm für Stimmungen und Story-Bilder
+
+## 1.2.0
+- Import von Trainings aus Samsung Health (Health Connect)
+- Import von GPX-Dateien, auch mehrere auf einmal (Relive, Komoot, Strava)
+- Textvorschläge: ausführlich für die Webseite, kurz für Instagram mit max. 5 Hashtags
+
+## 1.1.0
+- Tagebuch mit Stimmung, Fotos des Tages aus der Galerie und Schritten
+- Story-Bild zum Teilen in WhatsApp-Status und Instagram
+- App-Sperre mit Fingerabdruck
+
+## 1.0.0
+- GPS-Tracking, Fotos mit Standort, Tourdaten, Upload als Beitrag auf howeverto.me

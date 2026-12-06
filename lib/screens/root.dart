@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../version.dart';
 import 'diary_list.dart';
 import 'home.dart';
 
@@ -15,6 +16,15 @@ class _RootScreenState extends State<RootScreen> {
   int _tab = 0;
   final _diaryKey = GlobalKey();
   final _toursKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final rel = await AppVersion.checkForUpdate();
+      if (rel != null && mounted) AppVersion.showUpdateDialog(context, rel);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

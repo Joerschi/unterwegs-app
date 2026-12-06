@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../lock.dart';
 import '../steps.dart';
 import '../storage.dart';
+import '../version.dart';
 import '../wordpress.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -22,6 +23,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _ok = false;
   bool _lock = false;
   String? _healthMsg;
+  String _version = '';
+  bool _checking = false;
 
   @override
   void initState() {
@@ -31,6 +34,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _user.text = s.user;
       _pass.text = s.password;
       if (mounted) setState(() {});
+    });
+    AppVersion.label().then((v) {
+      if (mounted) setState(() => _version = v);
     });
     AppLock.isEnabled().then((v) {
       if (mounted) setState(() => _lock = v);
@@ -51,6 +57,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     await AppLock.setEnabled(v);
     if (mounted) setState(() => _lock = v);
+  }
+
+  Future<void> _checkUpdate() async {
+    setState(() => _checking = true);
+    final rel = await AppVersion.latest();
+    final upd = await AppVersion.checkForUpdate();
+    if (!mounted) return;
+    setState(() => _checking = false);
+    if (upd != null) {
+      AppVersion.showUpdateDialog(context, upd);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(rel == null
+              ? 'Konnte nicht prüfen – bist du online?'
+              : 'Du hast die neueste Version ✓')));
+    }
   }
 
   Future<void> _connectHealth() async {
@@ -169,6 +191,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
             '3. „Neues Anwendungspasswort hinzufügen“ antippen und das angezeigte Passwort hier einfügen.\n\n'
             'Das ist nicht dein normales Login-Passwort. Du kannst es jederzeit im Profil widerrufen. '
             'Es wird verschlüsselt auf dem Handy gespeichert.',
+          ),
+          const Divider(height: 32),
+          Text('Über die App', style: Theme.of(context).textTheme.titleMedium),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.info_outline),
+            title: const Text('Version'),
+            subtitle: Text(_version.isEmpty ? '…' : _version),
+            trailing: _checking
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : TextButton(onPressed: _checkUpdate, child: const Text('Nach Update suchen')),
           ),
         ],
       ),
