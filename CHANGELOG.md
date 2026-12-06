@@ -1,5 +1,10 @@
 # Changelog
 
+## Plugin 1.8.0
+- Alle bestehenden Beiträge zeigen ihre Bildergalerie im Unterwegs-Stil („Bilder von unterwegs · N Momente“, Diashow, Lightbox)
+- Neuer Shortcode `[unterwegs_galerie ids="…"]` für Beiträge ohne Elementor
+- Weltkarte „Wo ich schon war“: neue Touren bekommen automatisch einen Punkt und eine Kachel
+
 ## 2.0.5
 - Sicherung wird zuverlässig gemerkt (Rückfrage, wenn Android den Erfolg nicht meldet) – keine falsche Erinnerung mehr
 

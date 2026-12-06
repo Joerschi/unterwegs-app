@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Unterwegs – Touren
- * Description: Zeigt Touren aus der Unterwegs-App an: Karte (swisstopo), Höhenprofil, Tour-Steckbrief, Fotos und GPX-Download. Trägt alle Touren automatisch in die Karte auf der Startseite ein. Shortcode: [unterwegs_tour]
- * Version: 1.7.5
+ * Description: Zeigt Touren aus der Unterwegs-App an: Karte (swisstopo), Höhenprofil, Tour-Steckbrief, Fotos und GPX-Download. Trägt alle Touren automatisch in beide Karten auf der Startseite ein und zeigt die Bildergalerien aller Beiträge im Unterwegs-Stil. Shortcode: [unterwegs_tour]
+ * Version: 1.8.0
  * Author: howeverto.me
  * License: GPLv2 or later
  * Text Domain: unterwegs-touren
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('UNTERWEGS_VERSION', '1.7.5');
+define('UNTERWEGS_VERSION', '1.8.0');
 
 /* ------------------------------------------------------------------ *
  * 1. Felder, die die App über die REST-API befüllt
@@ -260,66 +260,131 @@ function unterwegs_render_tour($atts = []) {
                 'lon'     => isset($p['lon']) && $p['lon'] !== null ? (float) $p['lon'] : null,
             ];
         }, $photos)));
-        if ($gallery) :
-            wp_enqueue_script('unterwegs-gallery', plugins_url('assets/gallery.js', __FILE__), [], UNTERWEGS_VERSION, true);
-            $total   = count($gallery);
-            // Reihen-Vorlagen (6 Spalten), lückenlos: A big+tall · B 3×sq · C wide+sq · D sq+wide
-            $rows   = [['big', 'tall'], ['sq', 'sq', 'sq'], ['wide', 'sq'], ['sq', 'sq', 'sq'], ['sq', 'wide']];
-            $layout = [];
-            $r      = 0;
-            while (count($layout) < $total) {
-                $left = $total - count($layout);
-                if ($left === 1) {
-                    $layout[] = 'full';
-                } elseif ($left === 2) {
-                    $layout[] = 'half';
-                    $layout[] = 'half';
-                } else {
-                    $row = $rows[$r % count($rows)];
-                    if (count($row) > $left) $row = ['sq', 'sq', 'sq'];
-                    $layout = array_merge($layout, $row);
-                    $r++;
-                }
-            }
-            ?>
-            <section class="uw-gal" data-uw-gallery>
-                <header class="uw-gal__head">
-                    <div>
-                        <span class="uw-sb-kicker">Bilder von unterwegs</span>
-                        <h3 class="uw-gal__title"><?php echo (int) $total; ?> <?php echo $total === 1 ? 'Moment' : 'Momente'; ?></h3>
-                    </div>
-                    <?php if ($total > 1) : ?>
-                        <button type="button" class="uw-gal__play" data-uw-play>
-                            <span>▶</span> Diashow
-                        </button>
-                    <?php endif; ?>
-                </header>
-                <div class="uw-gal__grid">
-                    <?php foreach ($gallery as $i => $g) : ?>
-                        <a href="<?php echo esc_url($g['full']); ?>"
-                           class="uw-gallery__item uw-gal__item uw-gal__item--<?php echo esc_attr($layout[$i]); ?>"
-                           style="--d:<?php echo (int) (($i % 8) * 70); ?>ms"
-                           data-caption="<?php echo esc_attr($g['caption']); ?>"
-                           <?php if ($g['lat'] !== null) : ?>data-lat="<?php echo esc_attr($g['lat']); ?>" data-lon="<?php echo esc_attr($g['lon']); ?>"<?php endif; ?>
-                           data-elementor-open-lightbox="no">
-                            <img src="<?php echo esc_url($g['thumb']); ?>" alt="<?php echo esc_attr($g['caption']); ?>" loading="lazy">
-                            <span class="uw-gal__shade"></span>
-                            <span class="uw-gal__num"><?php echo str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT); ?></span>
-                            <?php if ($g['caption'] !== '' || $g['lat'] !== null) : ?>
-                                <span class="uw-gal__cap">
-                                    <?php if ($g['lat'] !== null) : ?><i>📍</i><?php endif; ?>
-                                    <?php echo esc_html($g['caption']); ?>
-                                </span>
-                            <?php endif; ?>
-                        </a>
-                    <?php endforeach; ?>
-                </div>
-            </section>
-        <?php endif; ?>
+        echo unterwegs_gallery_html($gallery);
+        ?>
     </div>
     <?php
     return ob_get_clean();
 }
+
+/* ------------------------------------------------------------------ *
+ * 2b. Galerie im Unterwegs-Stil („Bilder von unterwegs · N Momente“)
+ *     $gallery: Liste aus ['full','thumb','caption','lat','lon']
+ * ------------------------------------------------------------------ */
+function unterwegs_gallery_html($gallery) {
+    $gallery = array_values(array_filter((array) $gallery, function ($g) {
+        return !empty($g['full']) || !empty($g['thumb']);
+    }));
+    if (!$gallery) {
+        return '';
+    }
+    wp_enqueue_style('unterwegs', plugins_url('assets/unterwegs.css', __FILE__), [], UNTERWEGS_VERSION);
+    wp_enqueue_script('unterwegs-gallery', plugins_url('assets/gallery.js', __FILE__), [], UNTERWEGS_VERSION, true);
+    $total = count($gallery);
+    // Reihen-Vorlagen (6 Spalten), lückenlos: A big+tall · B 3×sq · C wide+sq · D sq+wide
+    $rows   = [['big', 'tall'], ['sq', 'sq', 'sq'], ['wide', 'sq'], ['sq', 'sq', 'sq'], ['sq', 'wide']];
+    $layout = [];
+    $r      = 0;
+    while (count($layout) < $total) {
+        $left = $total - count($layout);
+        if ($left === 1) {
+            $layout[] = 'full';
+        } elseif ($left === 2) {
+            $layout[] = 'half';
+            $layout[] = 'half';
+        } else {
+            $row = $rows[$r % count($rows)];
+            if (count($row) > $left) $row = ['sq', 'sq', 'sq'];
+            $layout = array_merge($layout, $row);
+            $r++;
+        }
+    }
+    ob_start();
+    ?>
+    <section class="uw-gal" data-uw-gallery>
+        <header class="uw-gal__head">
+            <div>
+                <span class="uw-sb-kicker">Bilder von unterwegs</span>
+                <h3 class="uw-gal__title"><?php echo (int) $total; ?> <?php echo $total === 1 ? 'Moment' : 'Momente'; ?></h3>
+            </div>
+            <?php if ($total > 1) : ?>
+                <button type="button" class="uw-gal__play" data-uw-play>
+                    <span>▶</span> Diashow
+                </button>
+            <?php endif; ?>
+        </header>
+        <div class="uw-gal__grid">
+            <?php foreach ($gallery as $i => $g) :
+                $full = $g['full'] ?: $g['thumb'];
+                $thumb = $g['thumb'] ?: $g['full'];
+                $cap = isset($g['caption']) ? (string) $g['caption'] : '';
+                $lat = isset($g['lat']) ? $g['lat'] : null;
+                $lon = isset($g['lon']) ? $g['lon'] : null; ?>
+                <a href="<?php echo esc_url($full); ?>"
+                   class="uw-gallery__item uw-gal__item uw-gal__item--<?php echo esc_attr($layout[$i]); ?>"
+                   style="--d:<?php echo (int) (($i % 8) * 70); ?>ms"
+                   data-caption="<?php echo esc_attr($cap); ?>"
+                   <?php if ($lat !== null) : ?>data-lat="<?php echo esc_attr($lat); ?>" data-lon="<?php echo esc_attr($lon); ?>"<?php endif; ?>
+                   data-elementor-open-lightbox="no">
+                    <img src="<?php echo esc_url($thumb); ?>" alt="<?php echo esc_attr(!empty($g['alt']) ? $g['alt'] : $cap); ?>" loading="lazy">
+                    <span class="uw-gal__shade"></span>
+                    <span class="uw-gal__num"><?php echo str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT); ?></span>
+                    <?php if ($cap !== '' || $lat !== null) : ?>
+                        <span class="uw-gal__cap">
+                            <?php if ($lat !== null) : ?><i>📍</i><?php endif; ?>
+                            <?php echo esc_html($cap); ?>
+                        </span>
+                    <?php endif; ?>
+                </a>
+            <?php endforeach; ?>
+        </div>
+    </section>
+    <?php
+    return ob_get_clean();
+}
+
+/** Galerie-Einträge aus Mediathek-IDs */
+function unterwegs_gallery_from_ids($ids) {
+    $out = [];
+    foreach ((array) $ids as $id) {
+        $id = (int) $id;
+        if (!$id) continue;
+        $full  = wp_get_attachment_image_url($id, 'full');
+        if (!$full) continue;
+        $out[] = [
+            'full'    => $full,
+            'thumb'   => wp_get_attachment_image_url($id, 'large') ?: $full,
+            'caption' => wp_strip_all_tags((string) wp_get_attachment_caption($id)),
+            'alt'     => (string) get_post_meta($id, '_wp_attachment_image_alt', true),
+            'lat'     => null,
+            'lon'     => null,
+        ];
+    }
+    return $out;
+}
+
+/* Shortcode für Beiträge ohne Elementor:  [unterwegs_galerie ids="12,34,56"] */
+add_shortcode('unterwegs_galerie', function ($atts) {
+    $atts = shortcode_atts(['ids' => ''], $atts, 'unterwegs_galerie');
+    return unterwegs_gallery_html(unterwegs_gallery_from_ids(array_filter(array_map('intval', explode(',', $atts['ids'])))));
+});
+
+/* Bestehende Beiträge: die Theme-Galerie (Elementor-Widget „aheto_media“)
+   wird in Beiträgen automatisch im Unterwegs-Stil ausgegeben.
+   Reihenfolge und Bilder bleiben wie im Elementor-Editor eingestellt. */
+add_filter('elementor/widget/render_content', function ($content, $widget) {
+    if (!is_object($widget) || $widget->get_name() !== 'aheto_media') {
+        return $content;
+    }
+    if (get_post_type() !== 'post' || !apply_filters('unterwegs_replace_theme_gallery', true)) {
+        return $content;
+    }
+    $settings = $widget->get_settings();
+    $items    = isset($settings['noize_image']) && is_array($settings['noize_image']) ? $settings['noize_image'] : [];
+    $ids      = array_map(function ($i) { return is_array($i) && isset($i['id']) ? (int) $i['id'] : 0; }, $items);
+    $html     = unterwegs_gallery_html(unterwegs_gallery_from_ids($ids));
+    return $html !== '' ? $html : $content;
+}, 10, 2);
 
 function unterwegs_hours($seconds) {
     $h = floor($seconds / 3600);
@@ -463,7 +528,12 @@ function unterwegs_map_data() {
         $pts[] = [round((float) $last[0], 5), round((float) $last[1], 5)];
         $stats = unterwegs_json_meta($id, 'unterwegs_stats') ?: [];
         $year  = !empty($stats['start']) ? substr($stats['start'], 0, 4) : get_the_date('Y', $id);
+        $info  = unterwegs_json_meta($id, 'unterwegs_info') ?: [];
+        $first = $track[0];
         $out[] = [
+            'z'   => !empty($info['ziel']) ? wp_strip_all_tags($info['ziel']) : '',
+            's'   => [round((float) $first[0], 4), round((float) $first[1], 4)],
+            'd'   => get_post_time('U', true, $id),
             'n'   => html_entity_decode(get_the_title($id), ENT_QUOTES, 'UTF-8'),
             't'   => unterwegs_map_type($id),
             'y'   => $year,
