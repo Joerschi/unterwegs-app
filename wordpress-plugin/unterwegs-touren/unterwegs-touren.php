@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Unterwegs – Touren
  * Description: Zeigt Touren aus der Unterwegs-App an: Karte (swisstopo), Höhenprofil, Tour-Steckbrief, Fotos und GPX-Download. Trägt alle Touren automatisch in die Karte auf der Startseite ein. Shortcode: [unterwegs_tour]
- * Version: 1.7.0
+ * Version: 1.7.1
  * Author: howeverto.me
  * License: GPLv2 or later
  * Text Domain: unterwegs-touren
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('UNTERWEGS_VERSION', '1.7.0');
+define('UNTERWEGS_VERSION', '1.7.1');
 
 /* ------------------------------------------------------------------ *
  * 1. Felder, die die App über die REST-API befüllt
@@ -244,9 +244,6 @@ function unterwegs_render_tour($atts = []) {
             <script type="application/json" class="unterwegs-data" data-map="<?php echo esc_attr($map_id); ?>">
                 <?php echo wp_json_encode($map_data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES); ?>
             </script>
-            <p class="unterwegs-gpx">
-                <a href="<?php echo esc_url($gpx_url); ?>" download>⬇ GPX-Datei herunterladen</a>
-            </p>
         </div>
         <?php endif; ?>
 

@@ -153,9 +153,9 @@ class TextGenerator {
       b.writeln();
     }
     b.writeln(_pick([
-      'Fazit: Eine Tour, die ich gerne wieder mache. Die Route zum Nachwandern gibt es unten als GPX-Datei.',
-      'Mein Tipp: früh starten, genug Wasser einpacken und oben die Aussicht geniessen. Die GPX-Datei zum Nachwandern findest du unten.',
-      'Wer die Tour nachwandern möchte: Karte, Höhenprofil und GPX-Datei sind unten im Beitrag.',
+      'Fazit: Eine Tour, die ich gerne wieder mache.',
+      'Mein Tipp: früh starten, genug Wasser einpacken und oben die Aussicht geniessen.',
+      'Wer die Tour nachwandern möchte: Die Route siehst du unten auf der Karte.',
     ]));
     if (t.text.trim().isNotEmpty) {
       b.writeln();
