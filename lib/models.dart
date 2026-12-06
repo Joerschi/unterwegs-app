@@ -100,6 +100,7 @@ class Tour {
   String title;
   String text;
   String difficulty;
+  String instagram;
   final DateTime created;
   final List<TrackPoint> points;
   final List<TourPhoto> photos;
@@ -113,6 +114,7 @@ class Tour {
     this.title = '',
     this.text = '',
     this.difficulty = '',
+    this.instagram = '',
     required this.created,
     List<TrackPoint>? points,
     List<TourPhoto>? photos,
@@ -139,6 +141,7 @@ class Tour {
         'title': title,
         'text': text,
         'difficulty': difficulty,
+        'instagram': instagram,
         'created': created.millisecondsSinceEpoch,
         'points': points.map((p) => p.toJson()).toList(),
         'photos': photos.map((p) => p.toJson()).toList(),
@@ -153,6 +156,7 @@ class Tour {
         title: (j['title'] as String?) ?? '',
         text: (j['text'] as String?) ?? '',
         difficulty: (j['difficulty'] as String?) ?? '',
+        instagram: (j['instagram'] as String?) ?? '',
         created: DateTime.fromMillisecondsSinceEpoch(j['created'] as int),
         points: ((j['points'] as List?) ?? [])
             .map((p) => TrackPoint.fromJson(p as List<dynamic>))

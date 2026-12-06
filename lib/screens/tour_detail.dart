@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../format.dart';
 import '../gallery.dart';
 import '../steps.dart';
+import '../textgen.dart';
 import '../models.dart';
 import '../photos.dart';
 import '../storage.dart';
@@ -199,6 +201,83 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
     }
   }
 
+  bool _generating = false;
+
+  Future<void> _generate() async {
+    if (_text.text.trim().isNotEmpty && t.text != _text.text) _saveFields();
+    if (_text.text.trim().isNotEmpty) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Texte vorschlagen?'),
+          content: const Text('Der Vorschlag ersetzt den Text im Feld. Dein bisheriger Text wird unten angehängt.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Abbrechen')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Vorschlagen')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    setState(() => _generating = true);
+    t.text = _text.text;
+    final g = await TextGenerator.forTour(t, steps: _steps);
+    if (!mounted) return;
+    setState(() {
+      _generating = false;
+      _text.text = g.website;
+      t.text = g.website;
+      t.instagram = g.instagram;
+      if (t.title.trim().isEmpty) {
+        final first = g.instagram.split('\n').first.replaceAll(RegExp(r'[^\p{L}\p{N}\s–-]', unicode: true), '').trim();
+        if (first.isNotEmpty) {
+          t.title = first;
+          _title.text = first;
+        }
+      }
+    });
+    TourStore.instance.save(t);
+    _showInstagram();
+  }
+
+  Future<void> _showInstagram() async {
+    final c = TextEditingController(text: t.instagram);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(16, 16, 16, MediaQuery.of(ctx).viewInsets.bottom + 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Text für Instagram', style: Theme.of(ctx).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text('Kurz, mit höchstens 5 Hashtags', style: Theme.of(ctx).textTheme.bodySmall),
+          const SizedBox(height: 12),
+          TextField(
+            controller: c,
+            maxLines: 8,
+            minLines: 4,
+            decoration: const InputDecoration(border: OutlineInputBorder()),
+            onChanged: (v) => t.instagram = v,
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: c.text));
+                Navigator.pop(ctx);
+                _snack('Instagram-Text kopiert – beim Posten einfach einfügen');
+              },
+              icon: const Icon(Icons.copy),
+              label: const Text('Kopieren'),
+            ),
+          ),
+        ]),
+      ),
+    );
+    TourStore.instance.save(t);
+  }
+
   Future<void> _launch(String url) async {
     try {
       await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
@@ -218,6 +297,10 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
           icon: const Icon(Icons.ios_share),
           onPressed: () {
             _saveFields();
+            if (t.instagram.isNotEmpty) {
+              Clipboard.setData(ClipboardData(text: t.instagram));
+              _snack('Instagram-Text ist kopiert – beim Posten einfügen');
+            }
             final st = t.stats;
             Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => ShareCardScreen(
@@ -309,6 +392,22 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                     border: OutlineInputBorder(),
                   ),
                 ),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, children: [
+                  OutlinedButton.icon(
+                    onPressed: _generating ? null : _generate,
+                    icon: _generating
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.auto_awesome),
+                    label: const Text('Texte vorschlagen'),
+                  ),
+                  if (t.instagram.isNotEmpty)
+                    OutlinedButton.icon(
+                      onPressed: _showInstagram,
+                      icon: const Icon(Icons.tag),
+                      label: const Text('Instagram-Text'),
+                    ),
+                ]),
                 const SizedBox(height: 20),
                 Row(children: [
                   Text('Fotos (${t.photos.length})', style: tt.titleMedium),
