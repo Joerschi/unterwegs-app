@@ -19,7 +19,15 @@ class UnterwegsApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: Brand.theme(Brightness.light),
       darkTheme: Brand.theme(Brightness.dark),
-      builder: (context, child) => LockGate(child: child ?? const SizedBox()),
+      // Android 15 zeichnet bis unter die Navigationsleiste – unten Platz lassen,
+      // damit nichts abgeschnitten wird.
+      builder: (context, child) => ColoredBox(
+        color: Brand.ink,
+        child: SafeArea(
+          top: false,
+          child: LockGate(child: child ?? const SizedBox()),
+        ),
+      ),
       home: const RootScreen(),
     );
   }
