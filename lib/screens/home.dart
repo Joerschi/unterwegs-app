@@ -94,11 +94,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     .push(MaterialPageRoute(builder: (_) => const ImportWorkoutsScreen()));
                 _reload();
               } else {
-                final t = await importGpxAsTour(context);
-                if (t != null) {
-                  await _reload();
-                  if (mounted) _open(t);
-                }
+                final tours = await importGpxAsTours(context);
+                await _reload();
+                if (tours.length == 1 && mounted) _open(tours.first);
               }
             },
             itemBuilder: (_) => const [
@@ -114,7 +112,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 value: 'gpx',
                 child: ListTile(
                   leading: Icon(Icons.route_outlined),
-                  title: Text('GPX-Datei'),
+                  title: Text('GPX-Dateien (Relive, Komoot …)'),
                   contentPadding: EdgeInsets.zero,
                 ),
               ),

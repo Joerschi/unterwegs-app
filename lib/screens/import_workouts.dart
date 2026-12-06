@@ -214,22 +214,54 @@ Future<(List<TrackPoint>, String?)?> pickGpx(BuildContext context) async {
   }
 }
 
-/// Neue Tour aus einer GPX-Datei
-Future<Tour?> importGpxAsTour(BuildContext context) async {
-  final r = await pickGpx(context);
-  if (r == null) return null;
-  final (pts, name) = r;
-  final t = Tour(
-    id: 'gpx_${DateTime.now().millisecondsSinceEpoch}',
-    created: pts.first.time,
-    title: name ?? '',
-    points: pts,
-    finished: true,
-    source: 'GPX',
-  );
-  try {
-    await ElevationService.correct(t);
-  } catch (_) {}
-  await TourStore.instance.save(t);
-  return t;
+/// Neue Touren aus einer oder mehreren GPX-Dateien (z. B. aus Relive, Komoot, Strava)
+Future<List<Tour>> importGpxAsTours(BuildContext context) async {
+  final res = await FilePicker.platform.pickFiles(type: FileType.any, allowMultiple: true);
+  if (res == null) return [];
+  final existing = (await TourStore.instance.loadAll())
+      .where((t) => t.points.isNotEmpty)
+      .map((t) => t.points.first.time.millisecondsSinceEpoch)
+      .toSet();
+  final out = <Tour>[];
+  var skipped = 0, failed = 0;
+  for (final f in res.files) {
+    if (f.path == null) continue;
+    try {
+      final xml = await File(f.path!).readAsString();
+      final pts = Gpx.parse(xml);
+      if (pts.length < 2) {
+        failed++;
+        continue;
+      }
+      if (existing.contains(pts.first.time.millisecondsSinceEpoch)) {
+        skipped++;
+        continue;
+      }
+      final t = Tour(
+        id: 'gpx_${DateTime.now().microsecondsSinceEpoch}',
+        created: pts.first.time,
+        title: Gpx.name(xml) ?? '',
+        points: pts,
+        finished: true,
+        source: 'GPX',
+      );
+      try {
+        await ElevationService.correct(t);
+      } catch (_) {}
+      await TourStore.instance.save(t);
+      out.add(t);
+    } catch (_) {
+      failed++;
+    }
+  }
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text([
+        '${out.length} ${out.length == 1 ? 'Tour' : 'Touren'} importiert',
+        if (skipped > 0) '$skipped schon vorhanden',
+        if (failed > 0) '$failed nicht lesbar',
+      ].join(' · ')),
+    ));
+  }
+  return out;
 }
