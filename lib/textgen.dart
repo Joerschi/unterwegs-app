@@ -104,63 +104,130 @@ class TextGenerator {
     }[t.difficulty];
 
     // ---------- Webseite ----------
+    // Aufbau wie in den eigenen Beiträgen: Einstieg, Zwischenüberschriften, Fazit.
     final b = StringBuffer();
-    final intro = top != null
-        ? _pick([
-            'Es ging hoch hinaus – Ziel war $top.',
-            'Diesmal stand $top auf dem Programm.',
-            'Ein ${season.adj} Tag in den Bergen – mit $top als Ziel.',
-          ])
-        : _pick([
-            'Wieder einmal unterwegs – ein ${season.adj} Tag draussen.',
-            'Raus aus dem Alltag, rein in die Natur.',
-          ]);
-    b.writeln(intro);
-    b.writeln();
-
-    final route = StringBuffer();
-    if (start != null) {
-      route.write('Los ging es in $start');
-      if (roundTrip) {
-        route.write(', und am Ende war ich wieder am Ausgangspunkt zurück');
-      } else if (end != null && end != start) {
-        route.write(', das Ziel war $end');
-      }
-      route.write('. ');
-    }
-    if (t.hasTrack) {
-      route.write('Insgesamt waren es $km mit $up Höhenmetern im Aufstieg'
-          '${down > 0 ? ' und $down im Abstieg' : ''}. ');
-    } else if (st.distance > 0) {
-      route.write('Insgesamt waren es $km. ');
-    }
-    route.write('Reine Gehzeit: rund $hours.');
-    if (maxEle != null) route.write(' Der höchste Punkt lag auf $maxEle m ü. M.');
-    b.writeln(route.toString().trim());
-    b.writeln();
-
-    if (diffText != null) {
-      b.writeln('Von der Schwierigkeit her ist das $diffText.');
+    void para(String x) {
+      b.writeln(x.trim());
       b.writeln();
     }
+
+    void head(String x) => para('## $x');
+
+    final moto = t.mapType == 'moto';
+    final startTime = st.start ?? t.created;
+    final hour = startTime.hour;
+    final dayPart = hour < 10
+        ? 'am frühen Morgen'
+        : hour < 12
+            ? 'am Vormittag'
+            : hour < 14
+                ? 'über Mittag'
+                : hour < 17
+                    ? 'am Nachmittag'
+                    : 'gegen Abend';
+    final km1 = st.distance / 1000;
+    final lengthWord = km1 < 5
+        ? 'eine kurze Runde'
+        : km1 < 10
+            ? 'eine gemütliche Runde'
+            : km1 < 18
+                ? 'eine schöne, ausgiebige Tour'
+                : 'eine richtig lange Tour';
     final captions = t.photos.map((p) => p.caption.trim()).where((c) => c.isNotEmpty).toList();
-    if (captions.isNotEmpty) {
-      b.writeln('Unterwegs: ${captions.join(' · ')}.');
-      b.writeln();
+    final goal = top ?? end ?? start;
+    final hasUp = t.hasTrack && up > 30;
+
+    // Einstieg
+    if (goal != null) {
+      para(_pick([
+        '${season.adj[0].toUpperCase()}${season.adj.substring(1)} Tag, Zeit für frische Luft: Diesmal ging es für mich ${moto ? 'mit dem Töff' : 'zu Fuss'} nach **$goal**. ${_pick(['Kein grosser Plan, einfach los – und genau das hat sich gelohnt.', 'Manchmal braucht es nicht viel, um den Kopf frei zu bekommen.', 'Eine Tour, die zeigt, wie schön es direkt vor der Haustür ist.'])}',
+        'Raus aus dem Alltag, rein in die Natur: $dayPart bin ich ${moto ? 'mit dem Töff' : 'mit den Wanderschuhen'} Richtung **$goal** aufgebrochen. ${_pick(['Und eins kann ich vorweg sagen: Es war ein richtig guter Tag.', 'Genau so stelle ich mir einen perfekten Ausflug vor.'])}',
+      ]));
+    } else {
+      para('Raus aus dem Alltag, rein in die Natur: $dayPart war ich wieder einmal ${moto ? 'mit dem Töff' : 'zu Fuss'} unterwegs – $lengthWord an einem ${season.adj.replaceAll(RegExp(r'er$'), 'en')} Tag.');
     }
-    if (steps != null && steps > 0) {
-      b.writeln('Der Schrittzähler meldete am Ende $steps Schritte.');
-      b.writeln();
+
+    // Start
+    head(_pick(['Der Start', 'Los geht\'s', 'Die ersten Kilometer']));
+    final startPara = StringBuffer();
+    if (start != null) {
+      startPara.write('Gestartet bin ich in **$start**, ${_pick(['kurz nach', 'gegen', 'um'])} ${hour} Uhr. ');
+    } else {
+      startPara.write('Los ging es ${_pick(['kurz nach', 'gegen'])} $hour Uhr. ');
     }
-    b.writeln(_pick([
-      'Fazit: Eine Tour, die ich gerne wieder mache.',
-      'Mein Tipp: früh starten, genug Wasser einpacken und oben die Aussicht geniessen.',
-      'Wer die Tour nachwandern möchte: Die Route siehst du unten auf der Karte.',
+    startPara.write(_pick([
+      'Die ersten Schritte sind immer die schönsten: noch frisch, voller Vorfreude und mit dem Blick schon auf dem, was kommt.',
+      'Am Anfang lässt man es locker angehen, findet seinen Rhythmus und merkt, wie der Alltag langsam zurückbleibt.',
+      'Schon nach kurzer Zeit war klar: Das wird ein guter Tag draussen.',
     ]));
-    if (t.text.trim().isNotEmpty) {
-      b.writeln();
-      b.writeln('---');
-      b.writeln(t.text.trim());
+    if (season.tag == 'Winter') {
+      startPara.write(' ${_pick(['Der Schnee knirschte unter den Schuhen, die Luft war kalt und klar.', 'Alles war weiss verschneit – Winterstimmung pur.'])}');
+    } else if (season.tag == 'Herbst') {
+      startPara.write(' Die Farben des Herbstes machten den Weg gleich doppelt schön.');
+    } else if (season.tag == 'Sommer') {
+      startPara.write(' Die Sonne meinte es gut, und überall war es grün.');
+    } else {
+      startPara.write(' Überall erwachte die Natur, alles wirkte frisch und neu.');
+    }
+    para(startPara.toString());
+
+    // Unterwegs
+    head(_pick(['Unterwegs', 'Auf dem Weg', 'Schritt für Schritt']));
+    final way = StringBuffer();
+    way.write('Insgesamt waren es **$km**');
+    if (hasUp) {
+      way.write(' mit **$up Höhenmetern** im Aufstieg${down > 0 ? ' und $down im Abstieg' : ''}');
+    }
+    way.write('. ');
+    if (hasUp) {
+      way.write(up > 800
+          ? 'Das geht in die Beine – aber genau dafür ist man ja unterwegs. '
+          : up > 300
+              ? 'Ein paar Steigungen sind dabei, nichts Wildes, aber genug, um warm zu werden. '
+              : 'Es geht meist gemütlich dahin, ideal zum Geniessen. ');
+    }
+    way.write('Reine ${moto ? 'Fahrzeit' : 'Gehzeit'}: rund **$hours**. ');
+    if (diffText != null) way.write('Von der Schwierigkeit her ist das $diffText.');
+    para(way.toString());
+    if (captions.isNotEmpty) {
+      final c = captions.take(4).toList();
+      para(_pick([
+        'Ein paar Momente, die mir besonders geblieben sind: ${c.join(', ')}. Genau dafür lohnt es sich, immer wieder stehen zu bleiben und die Kamera zu zücken.',
+        'Unterwegs gab es viel zu sehen – ${c.join(', ')}. Die Fotos unten zeigen es besser, als Worte es könnten.',
+      ]));
+    } else if (t.photos.isNotEmpty) {
+      para('Immer wieder bin ich stehen geblieben, um ein Foto zu machen – ${t.photos.length} Momente habe ich mitgebracht, du findest sie unten in der Galerie.');
+    }
+
+    // Ziel
+    if (top != null || maxEle != null) {
+      head(top != null ? 'Oben ${top.toLowerCase().startsWith('alp') || top.toLowerCase().startsWith('klewen') ? 'auf der' : 'beim'} $top' : 'Am höchsten Punkt');
+      para('${maxEle != null ? 'Auf $maxEle m ü. M. ' : ''}${_pick([
+        'war es Zeit für eine Pause. Einfach dasitzen, durchatmen und die Aussicht geniessen – das sind die Momente, für die ich unterwegs bin.',
+        'wurde ich mit einer Aussicht belohnt, die jeden Schritt wert war. Kurz innehalten, ein paar Fotos – und das Panorama auf mich wirken lassen.',
+      ])}');
+    }
+
+    // Fazit
+    head('Fazit');
+    final fazit = StringBuffer();
+    fazit.write(_pick([
+      '$lengthWord, die ich jederzeit wieder machen würde. ',
+      'Ein rundum gelungener Tag draussen – genau so darf es sein. ',
+    ]));
+    if (steps != null && steps > km1 * 700) {
+      fazit.write('Am Ende zeigte der Schrittzähler **$steps Schritte** – verdient! ');
+    }
+    fazit.write(_pick([
+      'Mein Tipp: früh genug starten, genug zu trinken einpacken und sich Zeit für die Aussicht nehmen.',
+      'Wer die Tour nachmachen möchte: Die Route siehst du unten auf der Karte.',
+      'Ich freue mich schon auf die nächste Tour – bis bald, unterwegs!',
+    ]));
+    para(fazit.toString());
+
+    if (t.text.trim().isNotEmpty && !t.text.contains('## ')) {
+      head('Meine Notizen');
+      para(t.text.trim());
     }
 
     // ---------- Instagram ----------

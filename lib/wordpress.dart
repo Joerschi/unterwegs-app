@@ -259,6 +259,9 @@ class WpClient {
     return out;
   }
 
+  /// **fett** → <strong>
+  static String _bold(String s) => s.replaceAllMapped(RegExp(r'\*\*(.+?)\*\*'), (m) => '<strong>${m[1]}</strong>');
+
   static String _esc(String s) => const HtmlEscape(HtmlEscapeMode.element).convert(s);
 
   static String _buildContent(Tour t) {
@@ -266,8 +269,15 @@ class WpClient {
     b.writeln('<!-- wp:shortcode -->\n[unterwegs_kopf]\n<!-- /wp:shortcode -->\n');
     for (final para in t.text.trim().split(RegExp(r'\n\s*\n'))) {
       if (para.trim().isEmpty || para.trim() == '---') continue;
+      final line = para.trim();
+      if (line.startsWith('## ')) {
+        b.writeln('<!-- wp:heading {"level":3} -->');
+        b.writeln('<h3 class="wp-block-heading">${_esc(line.substring(3).trim())}</h3>');
+        b.writeln('<!-- /wp:heading -->\n');
+        continue;
+      }
       b.writeln('<!-- wp:paragraph -->');
-      b.writeln('<p>${_esc(para.trim()).replaceAll('\n', '<br>')}</p>');
+      b.writeln('<p>${_bold(_esc(line)).replaceAll('\n', '<br>')}</p>');
       b.writeln('<!-- /wp:paragraph -->\n');
     }
     b.writeln('<!-- wp:shortcode -->\n[unterwegs_tour]\n<!-- /wp:shortcode -->');

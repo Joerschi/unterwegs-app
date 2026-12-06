@@ -5,7 +5,7 @@
 .uw-head .aheto-heading { margin-bottom: 28px; }
 
 /* Tour-Steckbrief (wie im Buochserhorn-Beitrag) */
-.uw-sb{font-family:Roboto,system-ui,sans-serif;color:#0f1012;background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.08);border-top:5px solid #FD7906;padding:26px 28px;max-width:900px;margin:0 auto 32px}
+.uw-sb{font-family:Roboto,system-ui,sans-serif;color:#0f1012;background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.08);border-top:5px solid #FD7906;padding:26px 28px;max-width:none;margin:0 0 32px}
 .uw-sb-top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
 .uw-sb-kicker{display:inline-block;color:#FD7906;font:700 12px "Roboto Condensed",Roboto,sans-serif;letter-spacing:.16em;text-transform:uppercase}
 .uw-sb-title{font:800 clamp(22px,3vw,30px)/1.1 "Roboto Condensed",Roboto,sans-serif;text-transform:uppercase;margin:4px 0 6px;color:#0f1012}
@@ -38,7 +38,7 @@
 .unterwegs-profile figcaption { font-size: .85em; opacity: .7; text-align: center; }
 
 /* Karte */
-.uw-card{background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.08);padding:22px 24px;max-width:900px;margin:36px auto}
+.uw-card{background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.08);padding:22px 24px;max-width:none;margin:36px 0}
 .uw-card .uw-sb-kicker{margin-bottom:12px}
 .unterwegs-map { height: 420px; border-radius: 12px; overflow: hidden; z-index: 0; }
 @media (max-width: 600px) { .unterwegs-map { height: 320px; } .uw-card{padding:16px} }
@@ -49,7 +49,7 @@
 .unterwegs-gpx a { display: inline-block; background: #FF6138; color: #fff !important; padding: .6em 1.2em; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; text-decoration: none; font-size: .85em; border-radius: 4px; }
 
 /* Fotos – Bento-Galerie */
-.uw-gal{max-width:900px;margin:40px auto}
+.uw-gal{max-width:none;margin:40px 0}
 .uw-gal__head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:14px}
 .uw-gal__title{font:800 clamp(24px,3vw,34px)/1 "Roboto Condensed",Roboto,sans-serif;text-transform:uppercase;margin:4px 0 0;color:#0f1012}
 .uw-gal__play{display:inline-flex;align-items:center;gap:8px;background:#0f1012;color:#fff;border:0;border-radius:999px;padding:10px 18px;font:700 13px "Roboto Condensed",Roboto,sans-serif;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;transition:background .2s,transform .2s}

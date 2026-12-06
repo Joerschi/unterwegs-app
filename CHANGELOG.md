@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.8.0
+## 1.9.0
+- Längere Textvorschläge mit Zwischenüberschriften (## Überschrift) und **fett** im Beitrag
+- Plugin 1.7.3: Steckbrief, Karte und Galerie sind gleich breit wie Text und Info-Leiste
 - Plugin 1.7: Galerie im Bento-Look mit Einblend-Animation, Diashow im Story-Stil, Unschärfe-Hintergrund, Filmstreifen und „Auf der Karte zeigen“
 - Plugin 1.6: eigene Bildergalerie mit Lightbox (Wischen, Pfeile, Bildunterschriften); Galerien auf der ganzen Seite öffnen nur noch einmal
 - Beiträge sehen jetzt aus wie die eigenen: zweifarbige Überschrift, Tour-Steckbrief, schwarze Info-Leiste, grosser Anfangsbuchstabe, Fotogalerie (Plugin 1.5)
