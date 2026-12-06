@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.0.5
+- Sicherung wird zuverlässig gemerkt (Rückfrage, wenn Android den Erfolg nicht meldet) – keine falsche Erinnerung mehr
+
 ## 2.0.4
 - „Entwurf gespeichert“ hat jetzt einen Schliessen-Knopf; Ansehen/Bearbeiten schliessen das Fenster
 

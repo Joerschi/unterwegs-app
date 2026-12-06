@@ -59,7 +59,7 @@ class _RootScreenState extends State<RootScreen> {
         label: 'SICHERN',
         onPressed: () async {
           try {
-            await Backup.saveAs();
+            await backupWithConfirm(context);
           } catch (_) {}
         },
       ),

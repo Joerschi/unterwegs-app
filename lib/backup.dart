@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -10,7 +11,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class BackupResult {
   final int tours, diary, photos;
-  BackupResult(this.tours, this.diary, this.photos);
+
+  /// true = Android hat nicht gemeldet, ob gespeichert wurde → nachfragen
+  final bool unsure;
+  BackupResult(this.tours, this.diary, this.photos, {this.unsure = false});
   @override
   String toString() => '$tours Touren, $diary Tagebuch-Einträge, $photos Fotos';
 }
@@ -59,6 +63,8 @@ class Backup {
     return 'unterwegs-sicherung-${n.year}-${two(n.month)}-${two(n.day)}.zip';
   }
 
+  static Future<void> markDone() => _markDone();
+
   static Future<void> _markDone() async =>
       (await SharedPreferences.getInstance()).setInt('lastBackup', DateTime.now().millisecondsSinceEpoch);
 
@@ -75,7 +81,8 @@ class Backup {
       fileName: fileName(),
       bytes: bytes,
     );
-    if (path == null) return null;
+    // Manche Android-Versionen liefern auch nach erfolgreichem Speichern keinen Pfad.
+    if (path == null) return BackupResult(res.tours, res.diary, res.photos, unsure: true);
     await _markDone();
     return res;
   }
@@ -142,4 +149,30 @@ class Backup {
     }
     return BackupResult(tours, diary, photos);
   }
+}
+
+/// Sichern mit Rückfrage, falls Android den Erfolg nicht meldet.
+/// Gibt true zurück, wenn gesichert wurde.
+Future<bool> backupWithConfirm(BuildContext context) async {
+  final r = await Backup.saveAs();
+  if (r == null || !context.mounted) return false;
+  if (r.unsure) {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Sicherung gespeichert?'),
+        content: const Text('Hast du die Datei im Speichern-Fenster abgelegt?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Nein, abgebrochen')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Ja, gespeichert')),
+        ],
+      ),
+    );
+    if (ok != true) return false;
+    await Backup.markDone();
+  }
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gesichert: $r')));
+  }
+  return true;
 }

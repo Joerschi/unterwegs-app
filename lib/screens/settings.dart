@@ -257,7 +257,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             FilledButton.icon(
-              onPressed: _backupBusy ? null : () => _backup(Backup.saveAs, 'Gesichert'),
+              onPressed: _backupBusy
+                  ? null
+                  : () async {
+                      setState(() => _backupBusy = true);
+                      try {
+                        await backupWithConfirm(context);
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fehler: $e')));
+                        }
+                      }
+                      final last = await Backup.lastBackup();
+                      if (mounted) {
+                        setState(() {
+                          _backupBusy = false;
+                          _lastBackup = last;
+                        });
+                      }
+                    },
               icon: const Icon(Icons.save_alt),
               label: const Text('Sichern'),
             ),
