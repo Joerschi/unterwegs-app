@@ -97,7 +97,10 @@
     mapBtn.style.display = a.dataset.lat ? '' : 'none';
     [].forEach.call(strip.children, function (t, j) { t.classList.toggle('is-active', j === idx); });
     var act = strip.children[idx];
-    if (act) act.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    // Nur den Filmstreifen scrollen – scrollIntoView würde auch die Lightbox selbst verschieben
+    if (act) {
+      strip.scrollTo({ left: act.offsetLeft - strip.clientWidth / 2 + act.offsetWidth / 2, behavior: 'smooth' });
+    }
     [].forEach.call(bars.children, function (b, j) {
       b.firstChild.style.width = j < idx ? '100%' : '0%';
     });
