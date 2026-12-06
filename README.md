@@ -11,9 +11,19 @@ Bei jeder Änderung am Code baut GitHub automatisch eine neue Version (Reiter *A
 
 ## Versionen
 
-- Die Versionsnummer steht in `pubspec.yaml` (`version: 1.4.0+1`); die Build-Nummer setzt GitHub automatisch (fortlaufend).
-- Für eine neue Version: Nummer in `pubspec.yaml` erhöhen und oben in `CHANGELOG.md` einen Abschnitt `## x.y.z` ergänzen. Der Text erscheint im Release und in der App bei „Was ist neu“.
+- Die Version steht in `pubspec.yaml`, z. B. `version: 1.5.0+20` (Name 1.5.0, Build 20). Die Build-Nummer muss bei jeder Version steigen, sonst lässt sich das Update nicht installieren.
+- Für eine neue Version: beide Nummern in `pubspec.yaml` erhöhen und oben in `CHANGELOG.md` einen Abschnitt `## x.y.z` ergänzen. Der Text erscheint im Release und in der App bei „Was ist neu“.
 - Die App prüft beim Start, ob es eine neuere Version gibt (Einstellungen → Über die App).
+
+## In Android Studio bauen (wie bei der Techno-App)
+
+1. Repository holen bzw. aktualisieren (`git pull`).
+2. In Android Studio **Open** → den Ordner `unterwegs-app` wählen (Flutter- und Dart-Plugin müssen installiert sein).
+3. `flutter pub get` (Android Studio fragt meist selbst), Handy per USB anschliessen, **Run ▶** oder *Build → Flutter → Build APK*.
+4. Damit lokal gebaute Versionen sich über die bestehende App installieren lassen, muss der Laptop denselben Schlüssel nutzen:
+   die Datei `debug.keystore` nach `C:\Users\<Name>\.android\debug.keystore` kopieren (vorhandene vorher sichern).
+
+Den Ordner `android/` erzeugt der Workflow *Android-Projekt erzeugen* (Reiter Actions → Run workflow).
 
 ## Webseite verbinden
 

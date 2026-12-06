@@ -446,6 +446,22 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                   onChanged: (_) => setState(() => t.title = _title.text),
                 ),
                 const SizedBox(height: 12),
+                Text('ART (FÜR DIE KARTE AUF DER STARTSEITE)', style: tt.labelSmall),
+                const SizedBox(height: 6),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'hike', label: Text('🥾 Wandern')),
+                    ButtonSegment(value: 'moto', label: Text('🏍️ Motorrad')),
+                    ButtonSegment(value: 'trip', label: Text('🌴 Urlaub')),
+                  ],
+                  selected: {t.mapType},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (v) {
+                    setState(() => t.mapType = v.first);
+                    TourStore.instance.save(t);
+                  },
+                ),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue: t.difficulty,
                   decoration: const InputDecoration(

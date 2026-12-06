@@ -101,6 +101,9 @@ class Tour {
   String text;
   String difficulty;
   String instagram;
+
+  /// Art für die Karte auf der Startseite: hike | moto | trip
+  String mapType;
   final DateTime created;
   final List<TrackPoint> points;
   final List<TourPhoto> photos;
@@ -125,6 +128,7 @@ class Tour {
     this.text = '',
     this.difficulty = '',
     this.instagram = '',
+    this.mapType = 'hike',
     required this.created,
     List<TrackPoint>? points,
     List<TourPhoto>? photos,
@@ -160,6 +164,7 @@ class Tour {
         'text': text,
         'difficulty': difficulty,
         'instagram': instagram,
+        'mapType': mapType,
         'created': created.millisecondsSinceEpoch,
         'points': points.map((p) => p.toJson()).toList(),
         'photos': photos.map((p) => p.toJson()).toList(),
@@ -183,6 +188,7 @@ class Tour {
         text: (j['text'] as String?) ?? '',
         difficulty: (j['difficulty'] as String?) ?? '',
         instagram: (j['instagram'] as String?) ?? '',
+        mapType: (j['mapType'] as String?) ?? 'hike',
         created: DateTime.fromMillisecondsSinceEpoch(j['created'] as int),
         points: ((j['points'] as List?) ?? [])
             .map((p) => TrackPoint.fromJson(p as List<dynamic>))

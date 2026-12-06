@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+- Neue Auswahl „Art“ pro Tour: Wandern, Motorrad oder Urlaub (für die Karte auf der Startseite)
+- Plugin 1.4: veröffentlichte Touren erscheinen automatisch in der Karte auf der Startseite
+- Projekt kann direkt in Android Studio geöffnet werden (Ordner android/ im Repository)
+- Versionsnummer kommt aus pubspec.yaml (Name + Build)
+
 ## 1.4.0
 - App-Versionierung: Version und Build in den Einstellungen
 - Update-Prüfung: Die App meldet sich, wenn eine neue Version bereitsteht, und zeigt, was neu ist

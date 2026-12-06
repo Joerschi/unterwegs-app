@@ -137,6 +137,7 @@ class WorkoutService {
       importDistance: w.distance,
       importCalories: w.calories,
       importSteps: steps ?? w.steps,
+      mapType: const {'HIKING', 'WALKING', 'RUNNING', 'SNOWSHOEING', 'ROCK_CLIMBING'}.contains(w.type) ? 'hike' : 'trip',
     );
   }
 }

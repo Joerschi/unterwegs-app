@@ -137,6 +137,7 @@ class WpClient {
                 })
             .toList()),
         'unterwegs_difficulty': t.difficulty,
+        'unterwegs_type': t.mapType,
       },
     };
     final route =

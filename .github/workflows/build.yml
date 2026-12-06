@@ -30,14 +30,17 @@ jobs:
       - name: Android-Projekt erzeugen
         run: |
           flutter --version
-          flutter create --org me.howeverto --project-name unterwegs --platforms android .
-          rm -rf test
-          bash tool/patch_android.sh
+          if [ ! -d android ]; then
+            flutter create --org me.howeverto --project-name unterwegs --platforms android .
+            rm -rf test
+            bash tool/patch_android.sh
+          fi
 
       - name: App-Icon von howeverto.me
         run: |
           python3 -m pip install --quiet --break-system-packages pillow
-          python3 tool/make_icons.py
+          # Icons nur erzeugen, wenn sie nicht schon im Repository liegen
+          git ls-files --error-unmatch android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png >/dev/null 2>&1 || python3 tool/make_icons.py
 
       - name: Signierschlüssel (damit Updates sich installieren lassen)
         env:
@@ -64,15 +67,16 @@ jobs:
         id: ver
         run: |
           V=$(grep '^version:' pubspec.yaml | sed -E 's/version: *//; s/\+.*//')
+          B=$(grep '^version:' pubspec.yaml | sed -E 's/.*\+//')
           echo "name=$V" >> "$GITHUB_OUTPUT"
-          echo "build=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          echo "build=$B" >> "$GITHUB_OUTPUT"
           # Abschnitt dieser Version aus dem CHANGELOG als Release-Text
           awk -v v="## $V" '$0==v{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
-          echo "Version $V (Build ${{ github.run_number }})"
+          echo "Version $V (Build $B)"
 
       - name: APK bauen
         run: |
-          flutter build apk --release --build-name=${{ steps.ver.outputs.name }} --build-number=${{ steps.ver.outputs.build }}
+          flutter build apk --release
           cp build/app/outputs/flutter-apk/app-release.apk unterwegs.apk
 
       - uses: actions/upload-artifact@v4

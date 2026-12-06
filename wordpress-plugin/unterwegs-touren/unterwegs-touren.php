@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: Unterwegs – Touren
- * Description: Zeigt Wanderungen aus der Unterwegs-App an: Karte (swisstopo), Höhenprofil, Tour-Steckbrief, Fotos und GPX-Download. Shortcode: [unterwegs_tour]
- * Version: 1.3.0
+ * Description: Zeigt Touren aus der Unterwegs-App an: Karte (swisstopo), Höhenprofil, Tour-Steckbrief, Fotos und GPX-Download. Trägt alle Touren automatisch in die Karte auf der Startseite ein. Shortcode: [unterwegs_tour]
+ * Version: 1.4.0
  * Author: howeverto.me
  * License: GPLv2 or later
  * Text Domain: unterwegs-touren
@@ -12,13 +12,13 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('UNTERWEGS_VERSION', '1.3.0');
+define('UNTERWEGS_VERSION', '1.4.0');
 
 /* ------------------------------------------------------------------ *
  * 1. Felder, die die App über die REST-API befüllt
  * ------------------------------------------------------------------ */
 add_action('init', function () {
-    $fields = ['unterwegs_track', 'unterwegs_stats', 'unterwegs_photos', 'unterwegs_difficulty'];
+    $fields = ['unterwegs_track', 'unterwegs_stats', 'unterwegs_photos', 'unterwegs_difficulty', 'unterwegs_type'];
     foreach ($fields as $key) {
         register_post_meta('post', $key, [
             'type'          => 'string',
@@ -236,4 +236,94 @@ add_action('template_redirect', function () {
     }
     echo '</trkseg></trk></gpx>';
     exit;
+});
+
+
+/* ------------------------------------------------------------------ *
+ * 4. Startseiten-Karte: alle Touren als Linien
+ *    Daten:  /?rest_route=/unterwegs/v1/map
+ *    Karte:  im Elementor-HTML-Widget in init() nach TRACKS.forEach(addTrack);
+ *            die Zeile  if(window.UnterwegsMap) UnterwegsMap.add(map, layers, COLORS, pop);
+ * ------------------------------------------------------------------ */
+function unterwegs_map_type($post_id) {
+    $t = (string) get_post_meta($post_id, 'unterwegs_type', true);
+    if (in_array($t, ['moto', 'hike', 'trip'], true)) {
+        return $t;
+    }
+    $slugs = wp_get_post_categories($post_id, ['fields' => 'slugs']);
+    foreach ((array) $slugs as $slug) {
+        if (strpos($slug, 'motorrad') !== false) return 'moto';
+        if (strpos($slug, 'urlaub') !== false) return 'trip';
+    }
+    return 'hike';
+}
+
+function unterwegs_map_data() {
+    $cached = get_transient('unterwegs_map_data');
+    if ($cached !== false) {
+        return $cached;
+    }
+    $q = new WP_Query([
+        'post_type'      => 'post',
+        'post_status'    => 'publish',
+        'posts_per_page' => -1,
+        'meta_key'       => 'unterwegs_track',
+        'meta_compare'   => 'EXISTS',
+        'no_found_rows'  => true,
+        'fields'         => 'ids',
+    ]);
+    $out = [];
+    foreach ($q->posts as $id) {
+        $track = unterwegs_json_meta($id, 'unterwegs_track');
+        if (!$track || count($track) < 2) {
+            continue;
+        }
+        $step = max(1, (int) ceil(count($track) / 300)); // leicht für die Übersichtskarte
+        $pts  = [];
+        for ($i = 0; $i < count($track); $i += $step) {
+            $pts[] = [round((float) $track[$i][0], 5), round((float) $track[$i][1], 5)];
+        }
+        $last  = end($track);
+        $pts[] = [round((float) $last[0], 5), round((float) $last[1], 5)];
+        $stats = unterwegs_json_meta($id, 'unterwegs_stats') ?: [];
+        $year  = !empty($stats['start']) ? substr($stats['start'], 0, 4) : get_the_date('Y', $id);
+        $out[] = [
+            'n'   => html_entity_decode(get_the_title($id), ENT_QUOTES, 'UTF-8'),
+            't'   => unterwegs_map_type($id),
+            'y'   => $year,
+            'l'   => wp_make_link_relative(get_permalink($id)),
+            'pts' => $pts,
+        ];
+    }
+    set_transient('unterwegs_map_data', $out, DAY_IN_SECONDS);
+    return $out;
+}
+
+add_action('save_post', function () {
+    delete_transient('unterwegs_map_data');
+});
+add_action('deleted_post', function () {
+    delete_transient('unterwegs_map_data');
+});
+
+add_action('rest_api_init', function () {
+    register_rest_route('unterwegs/v1', '/map', [
+        'methods'             => 'GET',
+        'permission_callback' => '__return_true',
+        'callback'            => function () {
+            return rest_ensure_response(unterwegs_map_data());
+        },
+    ]);
+});
+
+add_action('wp_enqueue_scripts', function () {
+    if (!is_front_page()) {
+        return;
+    }
+    wp_enqueue_script('unterwegs-home-map', plugins_url('assets/home-map.js', __FILE__), [], UNTERWEGS_VERSION, true);
+    wp_add_inline_script(
+        'unterwegs-home-map',
+        'window.UnterwegsMapUrl = ' . wp_json_encode(add_query_arg('rest_route', '/unterwegs/v1/map', home_url('/'))) . ';',
+        'before'
+    );
 });
