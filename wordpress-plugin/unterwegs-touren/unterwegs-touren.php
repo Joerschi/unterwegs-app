@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Unterwegs – Touren
  * Description: Zeigt Wanderungen aus der Unterwegs-App an: Karte (swisstopo), Höhenprofil, Tour-Steckbrief, Fotos und GPX-Download. Shortcode: [unterwegs_tour]
- * Version: 1.0.0
+ * Version: 1.1.0
  * Author: howeverto.me
  * License: GPLv2 or later
  * Text Domain: unterwegs-touren
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('UNTERWEGS_VERSION', '1.0.0');
+define('UNTERWEGS_VERSION', '1.1.0');
 
 /* ------------------------------------------------------------------ *
  * 1. Felder, die die App über die REST-API befüllt
