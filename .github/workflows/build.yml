@@ -34,6 +34,11 @@ jobs:
           rm -rf test
           bash tool/patch_android.sh
 
+      - name: App-Icon von howeverto.me
+        run: |
+          python3 -m pip install --quiet --break-system-packages pillow
+          python3 tool/make_icons.py
+
       - name: Signierschlüssel (damit Updates sich installieren lassen)
         env:
           KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
