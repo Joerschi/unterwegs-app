@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.2
+- Einzelne Tour in der Zeitleiste als grosse Beitrags-Karte: Vorschaubild, Datum, Titel, Zahlen, Status
+- Filter-Chips werden nicht mehr abgeschnitten
+
 ## 2.0.1
 - Zwischenüberschriften werden sauber vom Absatz getrennt, auch ohne Leerzeile; **fett** in Überschriften entfernt
 - Plugin 1.7.4: Text im Beitrag nicht mehr eingerückt (Theme-Abstand aufgehoben)

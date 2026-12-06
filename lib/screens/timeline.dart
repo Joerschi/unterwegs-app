@@ -28,13 +28,13 @@ class _Day {
 enum _Filter { all, hike, moto, trip, entries, shared, private }
 
 const _filterLabels = {
-  _Filter.all: 'Alle',
-  _Filter.hike: '🥾 Wandern',
-  _Filter.moto: '🏍️ Motorrad',
-  _Filter.trip: '🌴 Urlaub',
-  _Filter.entries: '📝 Einträge',
-  _Filter.shared: '🌐 Auf der Webseite',
-  _Filter.private: '🔒 Privat',
+  _Filter.all: ('', 'Alle'),
+  _Filter.hike: ('🥾', 'Wandern'),
+  _Filter.moto: ('🏍️', 'Motorrad'),
+  _Filter.trip: ('🌴', 'Urlaub'),
+  _Filter.entries: ('📝', 'Einträge'),
+  _Filter.shared: ('🌐', 'Online'),
+  _Filter.private: ('🔒', 'Privat'),
 };
 
 /// Tagebuch und Touren in einer Zeitleiste.
@@ -291,7 +291,13 @@ class _TimelineScreenState extends State<TimelineScreen> {
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(
-                      label: Text(_filterLabels[f]!),
+                      label: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (_filterLabels[f]!.$1.isNotEmpty) ...[
+                          Text(_filterLabels[f]!.$1, style: const TextStyle(fontFamily: null, fontSize: 15)),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(_filterLabels[f]!.$2, softWrap: false, overflow: TextOverflow.visible),
+                      ]),
                       selected: _filter == f,
                       showCheckmark: false,
                       selectedColor: Brand.orange,
@@ -380,6 +386,10 @@ class _DayCard extends StatelessWidget {
         : null;
     final hasPhoto = photo != null || tourPhoto != null;
     final preview = e.text.trim().isNotEmpty ? e.text.trim().split('\n').first : '';
+    if (day.tours.length == 1 && preview.isEmpty && e.photos.isEmpty) {
+      return _TourHeroCard(tour: day.tours.first, mood: e.mood, onTap: () => onTour(day.tours.first),
+          onLong: () => onDeleteTour(day.tours.first));
+    }
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -509,4 +519,118 @@ class _TourRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Eine Tour als grosse Karte – wie ein Beitrag mit Vorschaubild.
+class _TourHeroCard extends StatelessWidget {
+  final Tour tour;
+  final String mood;
+  final VoidCallback onTap;
+  final VoidCallback onLong;
+  const _TourHeroCard({required this.tour, required this.mood, required this.onTap, required this.onLong});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tour;
+    final st = t.stats;
+    final photo = t.photos.isNotEmpty ? t.photos.first : null;
+    final type = t.mapType == 'moto' ? '🏍️ Motorrad' : t.mapType == 'trip' ? '🌴 Urlaub' : '🥾 Wandern';
+    final running = Tracker.instance.tour?.id == t.id && Tracker.instance.recording;
+    final (badge, color) = running
+        ? ('● läuft', Colors.red)
+        : t.wpExisting
+            ? ('🔗 eigener Beitrag', Brand.orange)
+            : t.wpStatus == 'publish'
+                ? ('🌐 online', const Color(0xFF2E9E5B))
+                : t.isShared
+                    ? ('✏️ Entwurf', const Color(0xFFB7791F))
+                    : ('🔒 privat', const Color(0xFF6B6F76));
+    final facts = <String>[
+      if (st.distance > 0) fmtDistance(st.distance),
+      if (t.hasTrack && st.ascent > 0) '↑ ${st.ascent.round()} m',
+      if (st.moving.inMinutes > 0) fmtHours(st.moving),
+      if (t.importSteps != null && t.importSteps! > 0) '👣 ${t.importSteps}',
+    ];
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLong,
+        child: AspectRatio(
+          aspectRatio: 4 / 3.4,
+          child: Stack(fit: StackFit.expand, children: [
+            if (photo != null)
+              PhotoThumb(path: photo.path, size: 700)
+            else
+              Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF1F2A30), Color(0xFF0F1012)],
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: Text(type.split(' ').first, style: const TextStyle(fontSize: 64)),
+              ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x55000000), Colors.transparent, Color(0xE60F1012)],
+                  stops: [0, 0.35, 1],
+                ),
+              ),
+            ),
+            // oben: Art + Status
+            Positioned(
+              left: 12,
+              right: 12,
+              top: 12,
+              child: Row(children: [
+                _pill(type, Colors.black.withValues(alpha: 0.55), Colors.white),
+                const Spacer(),
+                _pill(badge, color.withValues(alpha: 0.9), Colors.white),
+              ]),
+            ),
+            if (mood.isNotEmpty) Positioned(right: 12, top: 52, child: Sticker(mood, size: 52)),
+            // unten: Datum, Titel, Zahlen
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: 14,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  color: Brand.orange,
+                  child: Text(fmtLongDate(st.start ?? t.created).toUpperCase(),
+                      style: Brand.kicker(size: 10).copyWith(color: Colors.white)),
+                ),
+                const SizedBox(height: 6),
+                Text(t.displayTitle.toUpperCase(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Brand.headline(26, color: Colors.white).copyWith(height: 1.05)),
+                if (facts.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    for (final f in facts) _pill(f, Colors.white.withValues(alpha: 0.18), Colors.white),
+                  ]),
+                ],
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _pill(String text, Color bg, Color fg) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+        child: Text(text, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700)),
+      );
 }
