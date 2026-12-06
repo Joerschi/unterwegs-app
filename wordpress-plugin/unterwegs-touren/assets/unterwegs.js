@@ -51,9 +51,29 @@
       });
 
       map.fitBounds(line.getBounds(), { padding: [20, 20] });
+      (window.__uwMaps = window.__uwMaps || []).push(map);
       map.on('click', function () { map.scrollWheelZoom.enable(); });
     });
   }
+  // „Auf der Karte zeigen“ aus der Galerie
+  document.addEventListener('uw:showOnMap', function (e) {
+    var m = (window.__uwMaps || [])[0];
+    if (!m || !e.detail || isNaN(e.detail.lat)) return;
+    var box = m.getContainer();
+    box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(function () {
+      m.flyTo([e.detail.lat, e.detail.lon], 16, { duration: 1.2 });
+      var html = '<div class="unterwegs-popup">' + (e.detail.img ? '<img src="' + encodeURI(e.detail.img) + '" alt="">' : '') +
+        (e.detail.caption ? '<div></div>' : '') + '</div>';
+      var pop = L.popup({ maxWidth: 260 }).setLatLng([e.detail.lat, e.detail.lon]).setContent(html);
+      setTimeout(function () {
+        pop.openOn(m);
+        var d = pop.getElement() && pop.getElement().querySelector('.unterwegs-popup div');
+        if (d) d.textContent = e.detail.caption;
+      }, 1300);
+    }, 400);
+  });
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
   } else {

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Unterwegs – Touren
  * Description: Zeigt Touren aus der Unterwegs-App an: Karte (swisstopo), Höhenprofil, Tour-Steckbrief, Fotos und GPX-Download. Trägt alle Touren automatisch in die Karte auf der Startseite ein. Shortcode: [unterwegs_tour]
- * Version: 1.6.0
+ * Version: 1.7.0
  * Author: howeverto.me
  * License: GPLv2 or later
  * Text Domain: unterwegs-touren
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('UNTERWEGS_VERSION', '1.6.0');
+define('UNTERWEGS_VERSION', '1.7.0');
 
 /* ------------------------------------------------------------------ *
  * 1. Felder, die die App über die REST-API befüllt
@@ -255,29 +255,69 @@ function unterwegs_render_tour($atts = []) {
             if (empty($p['id']) && empty($p['url'])) return null;
             $full  = !empty($p['id']) ? wp_get_attachment_image_url((int) $p['id'], 'full') : $p['url'];
             $thumb = !empty($p['id']) ? wp_get_attachment_image_url((int) $p['id'], 'large') : $p['url'];
-            return ['full' => $full ?: $p['url'], 'thumb' => $thumb ?: $p['url'], 'caption' => $p['caption'] ?? ''];
+            return [
+                'full'    => $full ?: $p['url'],
+                'thumb'   => $thumb ?: $p['url'],
+                'caption' => $p['caption'] ?? '',
+                'lat'     => isset($p['lat']) && $p['lat'] !== null ? (float) $p['lat'] : null,
+                'lon'     => isset($p['lon']) && $p['lon'] !== null ? (float) $p['lon'] : null,
+            ];
         }, $photos)));
         if ($gallery) :
             wp_enqueue_script('unterwegs-gallery', plugins_url('assets/gallery.js', __FILE__), [], UNTERWEGS_VERSION, true);
-            $shown = 9;
-            $total = count($gallery);
+            $total   = count($gallery);
+            // Reihen-Vorlagen (6 Spalten), lückenlos: A big+tall · B 3×sq · C wide+sq · D sq+wide
+            $rows   = [['big', 'tall'], ['sq', 'sq', 'sq'], ['wide', 'sq'], ['sq', 'sq', 'sq'], ['sq', 'wide']];
+            $layout = [];
+            $r      = 0;
+            while (count($layout) < $total) {
+                $left = $total - count($layout);
+                if ($left === 1) {
+                    $layout[] = 'full';
+                } elseif ($left === 2) {
+                    $layout[] = 'half';
+                    $layout[] = 'half';
+                } else {
+                    $row = $rows[$r % count($rows)];
+                    if (count($row) > $left) $row = ['sq', 'sq', 'sq'];
+                    $layout = array_merge($layout, $row);
+                    $r++;
+                }
+            }
             ?>
-            <div class="uw-gallery-wrap">
-                <span class="uw-sb-kicker">Bilder von unterwegs</span>
-                <div class="uw-gallery uw-gallery--n<?php echo min($total, $shown); ?>" data-uw-gallery>
+            <section class="uw-gal" data-uw-gallery>
+                <header class="uw-gal__head">
+                    <div>
+                        <span class="uw-sb-kicker">Bilder von unterwegs</span>
+                        <h3 class="uw-gal__title"><?php echo (int) $total; ?> <?php echo $total === 1 ? 'Moment' : 'Momente'; ?></h3>
+                    </div>
+                    <?php if ($total > 1) : ?>
+                        <button type="button" class="uw-gal__play" data-uw-play>
+                            <span>▶</span> Diashow
+                        </button>
+                    <?php endif; ?>
+                </header>
+                <div class="uw-gal__grid">
                     <?php foreach ($gallery as $i => $g) : ?>
                         <a href="<?php echo esc_url($g['full']); ?>"
-                           class="uw-gallery__item<?php echo $i >= $shown ? ' is-hidden' : ''; ?>"
+                           class="uw-gallery__item uw-gal__item uw-gal__item--<?php echo esc_attr($layout[$i]); ?>"
+                           style="--d:<?php echo (int) (($i % 8) * 70); ?>ms"
                            data-caption="<?php echo esc_attr($g['caption']); ?>"
+                           <?php if ($g['lat'] !== null) : ?>data-lat="<?php echo esc_attr($g['lat']); ?>" data-lon="<?php echo esc_attr($g['lon']); ?>"<?php endif; ?>
                            data-elementor-open-lightbox="no">
                             <img src="<?php echo esc_url($g['thumb']); ?>" alt="<?php echo esc_attr($g['caption']); ?>" loading="lazy">
-                            <?php if ($i === $shown - 1 && $total > $shown) : ?>
-                                <em class="uw-gallery__more">+<?php echo (int) ($total - $shown); ?></em>
+                            <span class="uw-gal__shade"></span>
+                            <span class="uw-gal__num"><?php echo str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT); ?></span>
+                            <?php if ($g['caption'] !== '' || $g['lat'] !== null) : ?>
+                                <span class="uw-gal__cap">
+                                    <?php if ($g['lat'] !== null) : ?><i>📍</i><?php endif; ?>
+                                    <?php echo esc_html($g['caption']); ?>
+                                </span>
                             <?php endif; ?>
                         </a>
                     <?php endforeach; ?>
                 </div>
-            </div>
+            </section>
         <?php endif; ?>
     </div>
     <?php

@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.8.0
+- Plugin 1.7: Galerie im Bento-Look mit Einblend-Animation, Diashow im Story-Stil, Unschärfe-Hintergrund, Filmstreifen und „Auf der Karte zeigen“
 - Plugin 1.6: eigene Bildergalerie mit Lightbox (Wischen, Pfeile, Bildunterschriften); Galerien auf der ganzen Seite öffnen nur noch einmal
 - Beiträge sehen jetzt aus wie die eigenen: zweifarbige Überschrift, Tour-Steckbrief, schwarze Info-Leiste, grosser Anfangsbuchstabe, Fotogalerie (Plugin 1.5)
 - Kategorien werden automatisch gesetzt: Wanderung / Motorrad Touren / Urlaub und Schweiz
