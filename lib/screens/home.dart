@@ -84,7 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text('Unterwegs'),
         actions: [
           IconButton(
-            tooltip: 'Webseite verbinden',
+            tooltip: 'Einstellungen',
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => const SettingsScreen())),

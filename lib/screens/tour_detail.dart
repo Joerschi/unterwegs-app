@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../format.dart';
+import '../gallery.dart';
+import '../steps.dart';
 import '../models.dart';
 import '../photos.dart';
 import '../storage.dart';
 import '../widgets/elevation_chart.dart';
 import '../widgets/tour_map.dart';
 import '../wordpress.dart';
+import 'share_card.dart';
 
 class TourDetailScreen extends StatefulWidget {
   final Tour tour;
@@ -23,6 +26,18 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
   late final _title = TextEditingController(text: widget.tour.title);
   late final _text = TextEditingController(text: widget.tour.text);
   bool _publish = false;
+  int? _steps;
+
+  @override
+  void initState() {
+    super.initState();
+    final st = widget.tour.stats;
+    if (st.start != null && st.end != null) {
+      StepsService.between(st.start!, st.end!).then((v) {
+        if (mounted && v != null && v > 0) setState(() => _steps = v);
+      });
+    }
+  }
 
   Tour get t => widget.tour;
 
@@ -45,7 +60,18 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
 
   Future<void> _addPhoto(bool gallery) async {
     try {
-      final p = await addPhoto(t, fromGallery: gallery);
+      if (gallery) {
+        final day = t.points.isNotEmpty ? t.points.first.time : t.created;
+        final assets = await DayPhotoPicker.show(context, day);
+        if (assets == null || assets.isEmpty) return;
+        final n = await addGalleryPhotos(t, assets);
+        if (mounted) {
+          setState(() {});
+          _snack('$n Fotos übernommen');
+        }
+        return;
+      }
+      final p = await addPhoto(t);
       if (p != null) setState(() {});
     } catch (e) {
       _snack('Foto fehlgeschlagen: $e');
@@ -104,7 +130,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
     final s = await WpSettings.load();
     if (!mounted) return;
     if (!s.complete) {
-      _snack('Bitte zuerst oben rechts auf der Startseite die Webseite verbinden.');
+      _snack('Bitte zuerst in den Einstellungen (Zahnrad) die Webseite verbinden.');
       return;
     }
     final status = ValueNotifier<String>('Verbindung wird aufgebaut …');
@@ -131,7 +157,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
     final client = WpClient(s);
     try {
       final (id, link) =
-          await client.publishTour(t, publish: _publish, onStatus: (v) => status.value = v);
+          await client.publishTour(t, publish: _publish, steps: _steps, onStatus: (v) => status.value = v);
       t.wpPostId = id;
       t.wpLink = link;
       await TourStore.instance.save(t);
@@ -186,7 +212,31 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
     final st = t.stats;
     final tt = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: Text(t.displayTitle)),
+      appBar: AppBar(title: Text(t.displayTitle), actions: [
+        IconButton(
+          tooltip: 'Als Story teilen',
+          icon: const Icon(Icons.ios_share),
+          onPressed: () {
+            _saveFields();
+            final st = t.stats;
+            Navigator.of(context).push(MaterialPageRoute(
+              builder: (_) => ShareCardScreen(
+                title: t.displayTitle,
+                subtitle: fmtDate(t.created),
+                facts: [
+                  '🥾 ${fmtDistance(st.distance)}',
+                  '↑ ${st.ascent.round()} m',
+                  '⏱ ${fmtHours(st.moving)}',
+                  if (t.difficulty.isNotEmpty) t.difficulty,
+                  if (_steps != null) '👣 $_steps',
+                ],
+                photos: t.photos.map((p) => File(p.path)).toList(),
+                text: t.text,
+              ),
+            ));
+          },
+        ),
+      ]),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
@@ -208,6 +258,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                     _chip(Icons.south_east, '${st.descent.round()} m'),
                     _chip(Icons.schedule, fmtHours(st.moving), tip: 'Gehzeit'),
                     _chip(Icons.timer_outlined, fmtHours(st.duration), tip: 'Gesamtzeit'),
+                    if (_steps != null) _chip(Icons.directions_walk, '$_steps Schritte'),
                     _chip(Icons.landscape, '${fmtMeters(st.minEle)} – ${fmtMeters(st.maxEle)}'),
                   ],
                 ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../lock.dart';
+import '../steps.dart';
 import '../storage.dart';
 import '../wordpress.dart';
 
@@ -18,6 +20,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _hide = true;
   String? _result;
   bool _ok = false;
+  bool _lock = false;
+  String? _healthMsg;
 
   @override
   void initState() {
@@ -28,6 +32,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _pass.text = s.password;
       if (mounted) setState(() {});
     });
+    AppLock.isEnabled().then((v) {
+      if (mounted) setState(() => _lock = v);
+    });
+  }
+
+  Future<void> _toggleLock(bool v) async {
+    if (v) {
+      if (!await AppLock.available()) {
+        setState(() => _healthMsg = null);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text('Auf diesem Handy ist keine Bildschirmsperre eingerichtet.')));
+        }
+        return;
+      }
+      if (!await AppLock.authenticate()) return;
+    }
+    await AppLock.setEnabled(v);
+    if (mounted) setState(() => _lock = v);
+  }
+
+  Future<void> _connectHealth() async {
+    final err = await StepsService.ensureAccess(ask: true);
+    final today = err == null ? await StepsService.forDay(DateTime.now()) : null;
+    if (mounted) {
+      setState(() => _healthMsg = err ?? 'Verbunden ✓ – heute ${today ?? 0} Schritte');
+    }
   }
 
   WpSettings get _current =>
@@ -54,10 +85,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Webseite verbinden')),
+      appBar: AppBar(title: const Text('Einstellungen')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Text('Privatsphäre', style: Theme.of(context).textTheme.titleMedium),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.fingerprint),
+            title: const Text('App sperren'),
+            subtitle: const Text('Mit Fingerabdruck, Gesicht oder PIN entsperren'),
+            value: _lock,
+            onChanged: _toggleLock,
+          ),
+          const Divider(height: 32),
+          Text('Samsung Health', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 6),
+          const Text('Die Schritte kommen über Health Connect. In Samsung Health unter '
+              'Einstellungen → Health Connect die Synchronisation einschalten.'),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _connectHealth,
+            icon: const Icon(Icons.directions_walk),
+            label: const Text('Schritte verbinden'),
+          ),
+          if (_healthMsg != null) Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_healthMsg!),
+          ),
+          const Divider(height: 32),
+          Text('Webseite', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 12),
           TextField(
             controller: _url,
             keyboardType: TextInputType.url,

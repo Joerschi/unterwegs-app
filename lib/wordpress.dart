@@ -87,6 +87,7 @@ class WpClient {
   Future<(int, String)> publishTour(
     Tour t, {
     required bool publish,
+    int? steps,
     void Function(String status)? onStatus,
   }) async {
     // 1. Fotos
@@ -110,7 +111,7 @@ class WpClient {
       if (t.photos.isNotEmpty) 'featured_media': t.photos.first.wpId,
       'meta': {
         'unterwegs_track': jsonEncode(_simplify(t.points)),
-        'unterwegs_stats': jsonEncode(stats.toJson()),
+        'unterwegs_stats': jsonEncode({...stats.toJson(), if (steps != null) 'steps': steps}),
         'unterwegs_photos': jsonEncode(t.photos
             .where((p) => p.wpId != null)
             .map((p) => {

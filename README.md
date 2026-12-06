@@ -17,6 +17,14 @@ Bei jeder Änderung am Code baut GitHub automatisch eine neue Version (Reiter *A
 
 ## Funktionen
 
+**Tagebuch (privat, nur auf dem Handy)**
+- Ein Eintrag pro Tag: Text, Stimmung, Fotos aus der Galerie (die App zeigt die Fotos des Tages) oder der Kamera
+- Touren des Tages und Schritte aus Samsung Health (über Health Connect)
+- Suche, Kalender, Story-Bild zum Teilen in WhatsApp-Status oder Instagram-Story
+- App-Sperre mit Fingerabdruck
+
+**Touren**
+
 - GPS-Tracking als Vordergrund-Dienst, mit Pause/Weiter
 - Fotos mit Standort, Bildunterschrift, Titelbild
 - Karte: swisstopo-Landeskarte oder OpenStreetMap

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'screens/home.dart';
+import 'lock.dart';
+import 'screens/root.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,7 +26,8 @@ class UnterwegsApp extends StatelessWidget {
             ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark),
         useMaterial3: true,
       ),
-      home: const HomeScreen(),
+      builder: (context, child) => LockGate(child: child ?? const SizedBox()),
+      home: const RootScreen(),
     );
   }
 }

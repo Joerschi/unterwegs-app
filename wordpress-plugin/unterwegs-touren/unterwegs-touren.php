@@ -103,6 +103,9 @@ function unterwegs_render_tour($atts = []) {
     if (!empty($stats['moving_s'])) {
         $items['Gehzeit'] = unterwegs_hours($stats['moving_s']);
     }
+    if (!empty($stats['steps'])) {
+        $items['Schritte'] = number_format($stats['steps'], 0, '.', "'");
+    }
     if (isset($stats['max_ele'])) {
         $items['Höchster Punkt'] = number_format($stats['max_ele'], 0, '.', "'") . ' m ü. M.';
     }

@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Ergänzt das von `flutter create` erzeugte Android-Projekt um
-# Berechtigungen, App-Namen und minSdk.
+# Ergänzt das von `flutter create` erzeugte Android-Projekt um Berechtigungen,
+# Health-Connect-Einträge, App-Namen, FragmentActivity und minSdk.
 set -euo pipefail
 M=android/app/src/main/AndroidManifest.xml
 
-if ! grep -q ACCESS_FINE_LOCATION "$M"; then
-  python3 - "$M" <<'PY'
+python3 - "$M" <<'PY'
 import sys, re
 p = sys.argv[1]
 s = open(p, encoding="utf-8").read()
-perms = """
+if "ACCESS_FINE_LOCATION" not in s:
+    perms = """
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -17,16 +17,55 @@ perms = """
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.health.READ_STEPS"/>
 """
-s = re.sub(r'(<manifest[^>]*>)', r'\1' + perms, s, count=1)
-s = re.sub(r'android:label="[^"]*"', 'android:label="Unterwegs"', s, count=1)
+    s = re.sub(r'(<manifest[^>]*>)', r'\1' + perms, s, count=1)
+    s = re.sub(r'android:label="[^"]*"', 'android:label="Unterwegs"', s, count=1)
+
+    # Health Connect: Begründung für die Berechtigung (in der MainActivity)
+    rationale = """
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>
+            </intent-filter>
+        </activity>"""
+    s = s.replace("</activity>", rationale, 1)
+
+    alias = """
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/>
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
+            </intent-filter>
+        </activity-alias>
+    </application>
+    <queries>
+        <package android:name="com.google.android.apps.healthdata"/>
+        <intent>
+            <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>
+        </intent>
+    </queries>"""
+    s = s.replace("</application>", alias, 1)
 open(p, "w", encoding="utf-8").write(s)
 PY
-fi
+
+# Health Connect und Fingerabdruck brauchen eine FlutterFragmentActivity
+for F in $(find android/app/src/main -name 'MainActivity.kt' -o -name 'MainActivity.java'); do
+  sed -i 's/io\.flutter\.embedding\.android\.FlutterActivity/io.flutter.embedding.android.FlutterFragmentActivity/; s/: FlutterActivity()/: FlutterFragmentActivity()/; s/extends FlutterActivity/extends FlutterFragmentActivity/' "$F"
+  echo "--- $F ---"; cat "$F"
+done
 
 for G in android/app/build.gradle.kts android/app/build.gradle; do
   [ -f "$G" ] || continue
-  sed -i -E 's/minSdk( =|) flutter\.minSdkVersion/minSdk\1 24/; s/minSdkVersion flutter\.minSdkVersion/minSdkVersion 24/' "$G"
+  sed -i -E 's/minSdk( =|) flutter\.minSdkVersion/minSdk\1 26/; s/minSdkVersion flutter\.minSdkVersion/minSdkVersion 26/' "$G"
 done
 
 echo "--- AndroidManifest ---"; cat "$M"
