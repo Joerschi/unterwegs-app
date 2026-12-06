@@ -122,3 +122,41 @@ class Sticker extends StatelessWidget {
     return SvgPicture.asset('assets/stickers/$name.svg', width: size, height: size);
   }
 }
+
+/// Eigener Filter-Chip: misst Emoji + Text selbst (Material-Chips schneiden Emojis ab).
+class BrandChip extends StatelessWidget {
+  final String label;
+  final String emoji;
+  final bool selected;
+  final VoidCallback onTap;
+  const BrandChip({super.key, required this.label, this.emoji = '', required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final fg = selected ? Colors.white : (dark ? Colors.white70 : Brand.ink);
+    return Material(
+      color: selected ? Brand.orange : (dark ? const Color(0xFF1E1F23) : Colors.white),
+      shape: StadiumBorder(
+        side: BorderSide(color: selected ? Brand.orange : (dark ? Colors.white24 : Colors.black12)),
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (emoji.isNotEmpty) ...[
+              Text(emoji, style: const TextStyle(fontSize: 15, height: 1.2)),
+              const SizedBox(width: 6),
+            ],
+            Text(label,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(color: fg, fontWeight: FontWeight.w600, fontSize: 14, height: 1.2)),
+          ]),
+        ),
+      ),
+    );
+  }
+}

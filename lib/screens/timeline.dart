@@ -280,9 +280,9 @@ class _TimelineScreenState extends State<TimelineScreen> {
           ),
         ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(52),
+          preferredSize: const Size.fromHeight(60),
           child: SizedBox(
-            height: 52,
+            height: 60,
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -290,21 +290,12 @@ class _TimelineScreenState extends State<TimelineScreen> {
                 for (final f in _Filter.values)
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Row(mainAxisSize: MainAxisSize.min, children: [
-                        if (_filterLabels[f]!.$1.isNotEmpty) ...[
-                          Text(_filterLabels[f]!.$1, style: const TextStyle(fontFamily: null, fontSize: 15)),
-                          const SizedBox(width: 6),
-                        ],
-                        Text(_filterLabels[f]!.$2, softWrap: false, overflow: TextOverflow.visible),
-                      ]),
+                    child: Center(child: BrandChip(
+                      emoji: _filterLabels[f]!.$1,
+                      label: _filterLabels[f]!.$2,
                       selected: _filter == f,
-                      showCheckmark: false,
-                      selectedColor: Brand.orange,
-                      labelStyle: TextStyle(
-                          color: _filter == f ? Colors.white : null, fontWeight: FontWeight.w600, fontSize: 13),
-                      onSelected: (_) => setState(() => _filter = f),
-                    ),
+                      onTap: () => setState(() => _filter = f),
+                    )),
                   ),
               ],
             ),

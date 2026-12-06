@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.0.3
+- Filter-Chips neu gebaut: kein Überlauf und kein Abschneiden mehr (auch bei grosser Schrift)
+
 ## 2.0.2
 - Einzelne Tour in der Zeitleiste als grosse Beitrags-Karte: Vorschaubild, Datum, Titel, Zahlen, Status
 - Filter-Chips werden nicht mehr abgeschnitten

@@ -79,7 +79,7 @@ class _StatsScreenState extends State<StatsScreen> {
                   children: [
                     // Jahr
                     SizedBox(
-                      height: 40,
+                      height: 46,
                       child: ListView(scrollDirection: Axis.horizontal, children: [
                         _chip('Alle Jahre', _year == null, () => setState(() => _year = null)),
                         for (final y in _years) _chip('$y', _year == y, () => setState(() => _year = y)),
@@ -87,7 +87,7 @@ class _StatsScreenState extends State<StatsScreen> {
                     ),
                     const SizedBox(height: 6),
                     SizedBox(
-                      height: 40,
+                      height: 46,
                       child: ListView(scrollDirection: Axis.horizontal, children: [
                         _chip('Alle Arten', _type == 'all', () => setState(() => _type = 'all')),
                         for (final e in _typeLabel.entries)
@@ -181,17 +181,19 @@ class _StatsScreenState extends State<StatsScreen> {
     return b.toString();
   }
 
-  Widget _chip(String label, bool sel, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(right: 6),
-        child: ChoiceChip(
-          label: Text(label),
-          selected: sel,
-          showCheckmark: false,
-          selectedColor: Brand.orange,
-          labelStyle: TextStyle(color: sel ? Colors.white : null, fontWeight: FontWeight.w600),
-          onSelected: (_) => onTap(),
-        ),
-      );
+  Widget _chip(String label, bool sel, VoidCallback onTap) {
+    final m = RegExp(r'^(\S+)\s(.+)$').firstMatch(label);
+    final hasEmoji = m != null && !RegExp(r'^[A-Za-z0-9ÄÖÜäöü]').hasMatch(m.group(1)!);
+    return Padding(
+      padding: const EdgeInsets.only(right: 6),
+      child: Center(child: BrandChip(
+        emoji: hasEmoji ? m.group(1)! : '',
+        label: hasEmoji ? m.group(2)! : label,
+        selected: sel,
+        onTap: onTap,
+      )),
+    );
+  }
 
   Widget _tile(String label, String value) => Container(
         padding: const EdgeInsets.all(12),
