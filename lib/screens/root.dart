@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 
+import '../backup.dart';
 import '../home_widget_sync.dart';
 import '../models.dart';
 import '../storage.dart';
@@ -44,6 +45,29 @@ class _RootScreenState extends State<RootScreen> {
         .push(MaterialPageRoute(builder: (_) => TrackingScreen(tour: t, autoStart: true)));
   }
 
+  /// Erinnert an eine Sicherung, wenn die letzte älter als 7 Tage ist.
+  Future<void> _remindBackup() async {
+    final tours = await TourStore.instance.loadAll();
+    if (tours.isEmpty) return;
+    final last = await Backup.lastBackup();
+    if (last != null && DateTime.now().difference(last).inDays < 7) return;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      duration: const Duration(seconds: 8),
+      content: Text(last == null
+          ? 'Du hast noch keine Sicherung. Jetzt Touren und Tagebuch sichern?'
+          : 'Letzte Sicherung vor ${DateTime.now().difference(last).inDays} Tagen.'),
+      action: SnackBarAction(
+        label: 'SICHERN',
+        onPressed: () async {
+          try {
+            await Backup.saveAs();
+          } catch (_) {}
+        },
+      ),
+    ));
+  }
+
   @override
   void dispose() {
     _widgetSub?.cancel();
@@ -58,7 +82,10 @@ class _RootScreenState extends State<RootScreen> {
     TourWidget.update(recording: Tracker.instance.recording, tour: Tracker.instance.tour);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final rel = await AppVersion.checkForUpdate();
-      if (rel != null && mounted) AppVersion.showUpdateDialog(context, rel);
+      if (rel != null && mounted) {
+        await AppVersion.showUpdateDialog(context, rel);
+      }
+      await _remindBackup();
     });
   }
 

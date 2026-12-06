@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../backup.dart';
 import '../lock.dart';
 import '../steps.dart';
 import '../storage.dart';
@@ -24,6 +25,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _lock = false;
   String? _healthMsg;
   String _version = '';
+  DateTime? _lastBackup;
+  bool _backupBusy = false;
   bool _checking = false;
 
   @override
@@ -34,6 +37,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _user.text = s.user;
       _pass.text = s.password;
       if (mounted) setState(() {});
+    });
+    Backup.lastBackup().then((v) {
+      if (mounted) setState(() => _lastBackup = v);
     });
     AppVersion.label().then((v) {
       if (mounted) setState(() => _version = v);
@@ -57,6 +63,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     await AppLock.setEnabled(v);
     if (mounted) setState(() => _lock = v);
+  }
+
+  Future<void> _backup(Future<BackupResult?> Function() action, String done) async {
+    setState(() => _backupBusy = true);
+    try {
+      final r = await action();
+      if (r != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$done: $r')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Fehler: $e')));
+      }
+    }
+    final last = await Backup.lastBackup();
+    if (mounted) {
+      setState(() {
+        _backupBusy = false;
+        _lastBackup = last;
+      });
+    }
+  }
+
+  Future<void> _restore() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Sicherung einlesen?'),
+        content: const Text('Touren und Tagebuch aus der Sicherung werden übernommen. '
+            'Einträge mit gleichem Datum bzw. gleicher Tour werden durch die Sicherung ersetzt, alles andere bleibt.\n\n'
+            'Das Anwendungspasswort ist nicht in der Sicherung – bitte danach neu eintragen.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Abbrechen')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Einlesen')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _backup(Backup.restore, 'Wiederhergestellt');
+    final s = await WpSettings.load();
+    if (mounted) {
+      setState(() {
+        _url.text = s.siteUrl;
+        _user.text = s.user;
+      });
+    }
   }
 
   Future<void> _checkUpdate() async {
@@ -192,6 +244,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
             'Das ist nicht dein normales Login-Passwort. Du kannst es jederzeit im Profil widerrufen. '
             'Es wird verschlüsselt auf dem Handy gespeichert.',
           ),
+          const Divider(height: 32),
+          Text('Sicherung', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 6),
+          Text(_lastBackup == null
+              ? 'Noch keine Sicherung erstellt.'
+              : 'Letzte Sicherung: ${_lastBackup!.day}.${_lastBackup!.month}.${_lastBackup!.year}'),
+          const SizedBox(height: 4),
+          const Text('Sichert Touren, Tagebuch, Fotos und Einstellungen in eine ZIP-Datei. '
+              'Fotos aus der Galerie bleiben in der Galerie und werden nur verknüpft.',
+              style: TextStyle(fontSize: 12)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton.icon(
+              onPressed: _backupBusy ? null : () => _backup(Backup.saveAs, 'Gesichert'),
+              icon: const Icon(Icons.save_alt),
+              label: const Text('Sichern'),
+            ),
+            OutlinedButton.icon(
+              onPressed: _backupBusy ? null : () => _backup(() async => await Backup.share(), 'Gesichert'),
+              icon: const Icon(Icons.cloud_upload_outlined),
+              label: const Text('An Drive senden'),
+            ),
+            OutlinedButton.icon(
+              onPressed: _backupBusy ? null : _restore,
+              icon: const Icon(Icons.restore),
+              label: const Text('Wiederherstellen'),
+            ),
+          ]),
           const Divider(height: 32),
           Text('Über die App', style: Theme.of(context).textTheme.titleMedium),
           ListTile(

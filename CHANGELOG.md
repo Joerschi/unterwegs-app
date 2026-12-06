@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.7.0
+- Sicherung: Touren, Tagebuch, Fotos und Einstellungen als ZIP speichern, an Google Drive senden und wiederherstellen (Einstellungen → Sicherung)
+- Erinnerung, wenn die letzte Sicherung älter als 7 Tage ist
+
 ## 1.6.0
 - Startbildschirm-Widget „Unterwegs“: Tour mit einem Tipp starten, zeigt während der Aufzeichnung Distanz und Höhenmeter
 
