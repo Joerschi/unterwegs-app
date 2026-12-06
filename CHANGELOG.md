@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0
+- Beiträge sehen jetzt aus wie die eigenen: zweifarbige Überschrift, Tour-Steckbrief, schwarze Info-Leiste, grosser Anfangsbuchstabe, Fotogalerie (Plugin 1.5)
+- Kategorien werden automatisch gesetzt: Wanderung / Motorrad Touren / Urlaub und Schweiz
+- Neue Felder „Untertitel“ und „Highlight“ in der Tour
+
 ## 1.7.0
 - Sicherung: Touren, Tagebuch, Fotos und Einstellungen als ZIP speichern, an Google Drive senden und wiederherstellen (Einstellungen → Sicherung)
 - Erinnerung, wenn die letzte Sicherung älter als 7 Tage ist

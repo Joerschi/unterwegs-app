@@ -30,6 +30,8 @@ class TourDetailScreen extends StatefulWidget {
 class _TourDetailScreenState extends State<TourDetailScreen> {
   late final _title = TextEditingController(text: widget.tour.title);
   late final _text = TextEditingController(text: widget.tour.text);
+  late final _subtitle = TextEditingController(text: widget.tour.subtitle);
+  late final _highlight = TextEditingController(text: widget.tour.highlight);
   bool _publish = false;
   int? _steps;
 
@@ -53,12 +55,16 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
     _saveFields();
     _title.dispose();
     _text.dispose();
+    _subtitle.dispose();
+    _highlight.dispose();
     super.dispose();
   }
 
   void _saveFields() {
     t.title = _title.text;
     t.text = _text.text;
+    t.subtitle = _subtitle.text;
+    t.highlight = _highlight.text;
     TourStore.instance.save(t);
   }
 
@@ -444,6 +450,28 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                     border: const OutlineInputBorder(),
                   ),
                   onChanged: (_) => setState(() => t.title = _title.text),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _subtitle,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Untertitel (optional)',
+                    hintText: 'z. B. Alpweiden, Fels und ein Gipfelkreuz',
+                    helperText: 'Orange Zeile unter der Überschrift – leer = automatisch',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _highlight,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Highlight (optional)',
+                    hintText: 'z. B. Gipfelkreuz',
+                    helperText: 'Erscheint in der schwarzen Info-Leiste',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Text('ART (FÜR DIE KARTE AUF DER STARTSEITE)', style: tt.labelSmall),

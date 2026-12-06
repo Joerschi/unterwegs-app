@@ -104,6 +104,10 @@ class Tour {
 
   /// Art für die Karte auf der Startseite: hike | moto | trip
   String mapType;
+
+  /// Untertitel (orange Zeile unter der Überschrift) und Highlight für die Info-Leiste
+  String subtitle;
+  String highlight;
   final DateTime created;
   final List<TrackPoint> points;
   final List<TourPhoto> photos;
@@ -129,6 +133,8 @@ class Tour {
     this.difficulty = '',
     this.instagram = '',
     this.mapType = 'hike',
+    this.subtitle = '',
+    this.highlight = '',
     required this.created,
     List<TrackPoint>? points,
     List<TourPhoto>? photos,
@@ -165,6 +171,8 @@ class Tour {
         'difficulty': difficulty,
         'instagram': instagram,
         'mapType': mapType,
+        'subtitle': subtitle,
+        'highlight': highlight,
         'created': created.millisecondsSinceEpoch,
         'points': points.map((p) => p.toJson()).toList(),
         'photos': photos.map((p) => p.toJson()).toList(),
@@ -189,6 +197,8 @@ class Tour {
         difficulty: (j['difficulty'] as String?) ?? '',
         instagram: (j['instagram'] as String?) ?? '',
         mapType: (j['mapType'] as String?) ?? 'hike',
+        subtitle: (j['subtitle'] as String?) ?? '',
+        highlight: (j['highlight'] as String?) ?? '',
         created: DateTime.fromMillisecondsSinceEpoch(j['created'] as int),
         points: ((j['points'] as List?) ?? [])
             .map((p) => TrackPoint.fromJson(p as List<dynamic>))

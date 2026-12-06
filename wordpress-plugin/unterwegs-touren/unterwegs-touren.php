@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Unterwegs – Touren
  * Description: Zeigt Touren aus der Unterwegs-App an: Karte (swisstopo), Höhenprofil, Tour-Steckbrief, Fotos und GPX-Download. Trägt alle Touren automatisch in die Karte auf der Startseite ein. Shortcode: [unterwegs_tour]
- * Version: 1.4.0
+ * Version: 1.5.0
  * Author: howeverto.me
  * License: GPLv2 or later
  * Text Domain: unterwegs-touren
@@ -12,13 +12,13 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('UNTERWEGS_VERSION', '1.4.0');
+define('UNTERWEGS_VERSION', '1.5.0');
 
 /* ------------------------------------------------------------------ *
  * 1. Felder, die die App über die REST-API befüllt
  * ------------------------------------------------------------------ */
 add_action('init', function () {
-    $fields = ['unterwegs_track', 'unterwegs_stats', 'unterwegs_photos', 'unterwegs_difficulty', 'unterwegs_type'];
+    $fields = ['unterwegs_track', 'unterwegs_stats', 'unterwegs_photos', 'unterwegs_difficulty', 'unterwegs_type', 'unterwegs_info'];
     foreach ($fields as $key) {
         register_post_meta('post', $key, [
             'type'          => 'string',
@@ -38,6 +38,115 @@ function unterwegs_json_meta($post_id, $key) {
     }
     $data = json_decode($raw, true);
     return is_array($data) ? $data : null;
+}
+
+/* ------------------------------------------------------------------ *
+ * 1b. Kopf wie bei den eigenen Beiträgen:  [unterwegs_kopf]
+ *     Überschrift (zweifarbig) · Tour-Steckbrief · schwarze Info-Leiste
+ *     Die Stile für .aheto-heading und .tour-info kommen vom Theme/Child-Theme.
+ * ------------------------------------------------------------------ */
+add_shortcode('unterwegs_kopf', 'unterwegs_render_head');
+
+function unterwegs_enqueue_style() {
+    wp_enqueue_style('unterwegs', plugins_url('assets/unterwegs.css', __FILE__), [], UNTERWEGS_VERSION);
+}
+
+function unterwegs_fmt($n) {
+    return number_format((float) $n, 0, '.', "'");
+}
+
+function unterwegs_render_head($atts = []) {
+    $atts    = shortcode_atts(['id' => 0], $atts, 'unterwegs_kopf');
+    $post_id = $atts['id'] ? (int) $atts['id'] : get_the_ID();
+    if (!$post_id) {
+        return '';
+    }
+    unterwegs_enqueue_style();
+    $track = unterwegs_json_meta($post_id, 'unterwegs_track') ?: [];
+    $stats = unterwegs_json_meta($post_id, 'unterwegs_stats') ?: [];
+    $info  = unterwegs_json_meta($post_id, 'unterwegs_info') ?: [];
+    $type  = unterwegs_map_type($post_id);
+    $diff  = (string) get_post_meta($post_id, 'unterwegs_difficulty', true);
+    $title = get_the_title($post_id);
+
+    // Überschrift: letztes Wort orange (wie „Abenteuer <span>Buochserhorn</span>“)
+    $headline = !empty($info['headline']) ? $info['headline'] : $title;
+    $words    = preg_split('/\s+/', trim($headline));
+    if (count($words) > 1) {
+        $last = array_pop($words);
+        $h    = esc_html(implode(' ', $words)) . ' <span>' . esc_html($last) . '</span>';
+    } else {
+        $h = '<span>' . esc_html($headline) . '</span>';
+    }
+    $badge = ['hike' => '🥾 Wanderung', 'moto' => '🏍️ Motorradtour', 'trip' => '🌴 Unterwegs'][$type];
+
+    $boxes = [];
+    if (!empty($stats['distance_m'])) {
+        $boxes['Kilometer'] = number_format($stats['distance_m'] / 1000, 1, '.', "'");
+    }
+    if (!empty($stats['ascent_m'])) {
+        $boxes['Höhenmeter'] = unterwegs_fmt($stats['ascent_m']);
+    }
+    if (count($track) >= 2 && !empty($stats['max_ele'])) {
+        $boxes['Höchster Punkt'] = unterwegs_fmt($stats['max_ele']) . ' m';
+    }
+    if (!empty($stats['moving_s'])) {
+        $boxes[$type === 'moto' ? 'Fahrzeit' : 'Gehzeit'] = unterwegs_hours($stats['moving_s']);
+    }
+    if (!empty($stats['steps'])) {
+        $boxes['Schritte'] = unterwegs_fmt($stats['steps']);
+    }
+
+    $months = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+    $start  = !empty($stats['start']) ? strtotime($stats['start']) : get_post_time('U', false, $post_id);
+    $wann   = $months[(int) date('n', $start) - 1] . ' ' . date('Y', $start);
+    $unterwegs = ['hike' => 'Zu Fuss', 'moto' => 'Mit dem Töff', 'trip' => 'Unterwegs'][$type];
+    $diff_lbl  = ['T1' => 'T1 · Wandern', 'T2' => 'T2 · Bergwandern', 'T3' => 'T3 · anspruchsvoll', 'T4' => 'T4 · Alpinwandern', 'T5' => 'T5 · Alpin', 'T6' => 'T6 · Alpin schwierig'];
+
+    $bar = [
+        'Ziel'      => [$info['ziel'] ?? '', $info['ziel_sub'] ?? (!empty($stats['max_ele']) && count($track) >= 2 ? unterwegs_fmt($stats['max_ele']) . ' m' : '')],
+        'Wann'      => [$wann, $info['wann_sub'] ?? ''],
+        'Unterwegs' => [$unterwegs, $info['unterwegs_sub'] ?? ($diff_lbl[$diff] ?? '')],
+        'Highlight' => [$info['highlight'] ?? '', $info['highlight_sub'] ?? ''],
+    ];
+
+    ob_start();
+    ?>
+    <div class="uw-head">
+        <div class="aheto-heading aheto-heading--main">
+            <h2 class="aheto-heading__title"><?php echo $h; // escaped above ?></h2>
+            <?php if (!empty($info['subtitle'])) : ?>
+                <p class="aheto-heading__desc"><?php echo esc_html($info['subtitle']); ?></p>
+            <?php endif; ?>
+        </div>
+
+        <div class="uw-sb">
+            <div class="uw-sb-top">
+                <div>
+                    <span class="uw-sb-kicker">Tour-Steckbrief</span>
+                    <h3 class="uw-sb-title"><?php echo esc_html(!empty($info['ziel']) ? $info['ziel'] : $title); ?></h3>
+                    <?php if (!empty($info['route'])) : ?><div class="uw-sb-route"><?php echo esc_html($info['route']); ?></div><?php endif; ?>
+                </div>
+                <div class="uw-sb-type"><?php echo esc_html($badge); ?></div>
+            </div>
+            <?php if ($boxes) : ?>
+                <div class="uw-sb-stats">
+                    <?php foreach ($boxes as $label => $value) : ?>
+                        <div><b><?php echo esc_html($value); ?></b><span><?php echo esc_html($label); ?></span></div>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+            <?php if (count($track) >= 2) echo unterwegs_profile_svg($track); ?>
+        </div>
+
+        <div class="tour-info">
+            <?php foreach ($bar as $label => $v) : if ($v[0] === '') continue; ?>
+                <div><span class="tour-info__label"><?php echo esc_html($label); ?></span><span class="tour-info__value"><?php echo esc_html($v[0]); ?><?php if ($v[1] !== '') : ?> <small><?php echo esc_html($v[1]); ?></small><?php endif; ?></span></div>
+            <?php endforeach; ?>
+        </div>
+    </div>
+    <?php
+    return ob_get_clean();
 }
 
 /* ------------------------------------------------------------------ *
@@ -119,26 +228,44 @@ function unterwegs_render_tour($atts = []) {
 
     $map_id   = 'unterwegs-map-' . $post_id . '-' . wp_rand(1000, 9999);
     $gpx_url  = add_query_arg('unterwegs_gpx', $post_id, home_url('/'));
+    $content  = (string) get_post_field('post_content', $post_id);
+    $old_post = strpos($content, 'unterwegs_kopf') === false;
 
     ob_start();
+    if ($old_post) {
+        echo unterwegs_render_head(['id' => $post_id]);
+    }
     ?>
     <div class="unterwegs-tour">
-        <?php if ($items) : ?>
-            <dl class="unterwegs-stats">
-                <?php foreach ($items as $label => $value) : ?>
-                    <div><dt><?php echo esc_html($label); ?></dt><dd><?php echo esc_html($value); ?></dd></div>
-                <?php endforeach; ?>
-            </dl>
-        <?php endif; ?>
         <?php if ($has_track) : ?>
-        <div id="<?php echo esc_attr($map_id); ?>" class="unterwegs-map"></div>
-        <script type="application/json" class="unterwegs-data" data-map="<?php echo esc_attr($map_id); ?>">
-            <?php echo wp_json_encode($map_data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES); ?>
-        </script>
-        <?php echo unterwegs_profile_svg($track); // SVG ist intern erzeugt ?>
-        <p class="unterwegs-gpx">
-            <a href="<?php echo esc_url($gpx_url); ?>" download>⬇ GPX-Datei herunterladen</a>
-        </p>
+        <div class="uw-card">
+            <span class="uw-sb-kicker">Die Route</span>
+            <div id="<?php echo esc_attr($map_id); ?>" class="unterwegs-map"></div>
+            <script type="application/json" class="unterwegs-data" data-map="<?php echo esc_attr($map_id); ?>">
+                <?php echo wp_json_encode($map_data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES); ?>
+            </script>
+            <p class="unterwegs-gpx">
+                <a href="<?php echo esc_url($gpx_url); ?>" download>⬇ GPX-Datei herunterladen</a>
+            </p>
+        </div>
+        <?php endif; ?>
+
+        <?php
+        $gallery = array_values(array_filter(array_map(function ($p) {
+            if (empty($p['id']) && empty($p['url'])) return null;
+            $full  = !empty($p['id']) ? wp_get_attachment_image_url((int) $p['id'], 'full') : $p['url'];
+            $thumb = !empty($p['id']) ? wp_get_attachment_image_url((int) $p['id'], 'large') : $p['url'];
+            return ['full' => $full ?: $p['url'], 'thumb' => $thumb ?: $p['url'], 'caption' => $p['caption'] ?? ''];
+        }, $photos)));
+        if ($gallery) : ?>
+            <div class="uw-gallery">
+                <?php foreach ($gallery as $g) : ?>
+                    <a href="<?php echo esc_url($g['full']); ?>" class="uw-gallery__item" target="_blank" rel="noopener">
+                        <img src="<?php echo esc_url($g['thumb']); ?>" alt="<?php echo esc_attr($g['caption']); ?>" loading="lazy">
+                        <?php if ($g['caption'] !== '') : ?><span><?php echo esc_html($g['caption']); ?></span><?php endif; ?>
+                    </a>
+                <?php endforeach; ?>
+            </div>
         <?php endif; ?>
     </div>
     <?php
@@ -161,7 +288,7 @@ function unterwegs_distance($a, $b) {
 
 /* Höhenprofil als SVG – kein JavaScript nötig */
 function unterwegs_profile_svg($track) {
-    $w = 800; $h = 200; $left = 50; $bottom = 24; $top = 10;
+    $w = 800; $h = 170; $left = 50; $bottom = 24; $top = 10;
     $xs = [0.0]; $ys = [];
     foreach ($track as $i => $p) {
         $ys[] = isset($p[2]) ? (float) $p[2] : 0.0;

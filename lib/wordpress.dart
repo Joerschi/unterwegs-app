@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'models.dart';
 import 'storage.dart';
+import 'textgen.dart';
 
 class WpException implements Exception {
   final String message;
@@ -110,13 +111,19 @@ class WpClient {
       await TourStore.instance.save(t);
     }
 
-    // 2. Beitrag
+    // 2. Kategorien und Angaben für Kopf/Info-Leiste
+    onStatus?.call('Beitrag wird vorbereitet …');
+    final categories = await _categoriesFor(t);
+    final info = await _info(t);
+
+    // 3. Beitrag
     onStatus?.call('Beitrag wird erstellt …');
     final stats = t.stats;
     final body = {
       'title': t.displayTitle,
       'content': _buildContent(t),
       'status': publish ? 'publish' : 'draft',
+      if (categories.isNotEmpty) 'categories': categories,
       if (t.photos.isNotEmpty) 'featured_media': t.photos.first.wpId,
       'meta': {
         'unterwegs_track': jsonEncode(_simplify(t.points)),
@@ -138,6 +145,7 @@ class WpClient {
             .toList()),
         'unterwegs_difficulty': t.difficulty,
         'unterwegs_type': t.mapType,
+        'unterwegs_info': jsonEncode(info),
       },
     };
     final route =
@@ -162,6 +170,77 @@ class WpClient {
     if (r.statusCode != 200 && r.statusCode != 410) _fail(r);
   }
 
+  /// Kategorien wie auf der Webseite: Wanderung / Motorrad Touren / Urlaub (+ Schweiz)
+  Future<List<int>> _categoriesFor(Tour t) async {
+    final slugs = <String>[
+      {'hike': 'wanderung', 'moto': 'motorrad-touren', 'trip': 'im-urlaub'}[t.mapType] ?? 'wanderung',
+    ];
+    final pts = t.points;
+    if (pts.isNotEmpty) {
+      final p = pts[pts.length ~/ 2];
+      if (p.lat > 45.8 && p.lat < 47.85 && p.lon > 5.9 && p.lon < 10.55) slugs.add('schweiz');
+    } else {
+      slugs.add('schweiz');
+    }
+    try {
+      final r = await http
+          .get(_u('/wp/v2/categories', {'slug': slugs.join(','), '_fields': 'id,slug'}), headers: _auth)
+          .timeout(const Duration(seconds: 20));
+      if (r.statusCode != 200) return [];
+      return (jsonDecode(r.body) as List).map((c) => (c as Map)['id'] as int).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Angaben für Überschrift, Steckbrief und Info-Leiste
+  Future<Map<String, String>> _info(Tour t) async {
+    String? start, top, end;
+    final pts = t.points;
+    if (pts.length >= 2) {
+      final hi = pts.reduce((a, b) => a.ele >= b.ele ? a : b);
+      final r = await Future.wait([
+        Places.village(pts.first.lat, pts.first.lon),
+        Places.name(hi.lat, hi.lon, zoom: 16),
+        Places.village(pts.last.lat, pts.last.lon),
+      ]);
+      start = r[0];
+      top = r[1];
+      end = r[2];
+    }
+    final round = pts.length > 1 && haversine(pts.first.lat, pts.first.lon, pts.last.lat, pts.last.lon) < 500;
+    final m = t.created.month;
+    final season = m >= 3 && m <= 5
+        ? 'Frühlingstag'
+        : m >= 6 && m <= 8
+            ? 'Sommertag'
+            : m >= 9 && m <= 11
+                ? 'Herbsttag'
+                : 'Wintertag';
+    final ziel = top ?? end ?? '';
+    final captions = t.photos.map((p) => p.caption.trim()).where((c) => c.isNotEmpty).toList();
+    String route = '';
+    if (start != null) {
+      route = round ? 'Rundtour ab $start' : (end != null && end != start ? '$start → $end' : 'ab $start');
+    }
+    String subtitle = t.subtitle.trim();
+    if (subtitle.isEmpty && start != null) {
+      subtitle = ziel.isNotEmpty && ziel != start ? 'Von $start auf $ziel' : route;
+    }
+    final highlight = t.highlight.trim().isNotEmpty
+        ? t.highlight.trim()
+        : (captions.isNotEmpty ? captions.first : ziel);
+    return {
+      'headline': t.displayTitle,
+      if (subtitle.isNotEmpty) 'subtitle': subtitle,
+      if (ziel.isNotEmpty) 'ziel': ziel,
+      if (route.isNotEmpty) 'route': route,
+      'wann_sub': season,
+      if (highlight.isNotEmpty) 'highlight': highlight,
+      if (captions.length > 1 && highlight == captions.first) 'highlight_sub': captions[1],
+    };
+  }
+
   String editLink(int postId) => '$_base/wp-admin/post.php?post=$postId&action=edit';
 
   /// höchstens ~2500 Punkte: [lat, lon, ele]
@@ -184,25 +263,14 @@ class WpClient {
 
   static String _buildContent(Tour t) {
     final b = StringBuffer();
+    b.writeln('<!-- wp:shortcode -->\n[unterwegs_kopf]\n<!-- /wp:shortcode -->\n');
     for (final para in t.text.trim().split(RegExp(r'\n\s*\n'))) {
-      if (para.trim().isEmpty) continue;
+      if (para.trim().isEmpty || para.trim() == '---') continue;
       b.writeln('<!-- wp:paragraph -->');
       b.writeln('<p>${_esc(para.trim()).replaceAll('\n', '<br>')}</p>');
       b.writeln('<!-- /wp:paragraph -->\n');
     }
-    b.writeln('<!-- wp:shortcode -->\n[unterwegs_tour]\n<!-- /wp:shortcode -->\n');
-    for (final p in t.photos) {
-      if (p.wpId == null) continue;
-      final cap = p.caption.trim();
-      b.writeln('<!-- wp:image {"id":${p.wpId},"sizeSlug":"large"} -->');
-      b.write('<figure class="wp-block-image size-large">'
-          '<img src="${p.wpUrl}" alt="${_esc(cap).replaceAll('"', '&quot;')}" class="wp-image-${p.wpId}"/>');
-      if (cap.isNotEmpty) {
-        b.write('<figcaption class="wp-element-caption">${_esc(cap)}</figcaption>');
-      }
-      b.writeln('</figure>');
-      b.writeln('<!-- /wp:image -->\n');
-    }
+    b.writeln('<!-- wp:shortcode -->\n[unterwegs_tour]\n<!-- /wp:shortcode -->');
     return b.toString();
   }
 }

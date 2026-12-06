@@ -1,43 +1,50 @@
-.unterwegs-tour { margin: 1.5em 0; }
+/* Unterwegs – Touren: im Stil der eigenen Beiträge auf howeverto.me
+   (.aheto-heading und .tour-info gestaltet das Child-Theme) */
 
-.unterwegs-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: .5em;
-  margin: 0 0 1em;
-  padding: 0;
-}
-.unterwegs-stats > div {
-  background: #F4F5F6;
-  border-radius: 8px;
-  padding: .6em .8em;
-}
-.unterwegs-stats > div { border-left: 3px solid #FF6138; }
-.unterwegs-stats dt { font-size: .72em; margin: 0; color: #FD7906; text-transform: uppercase; letter-spacing: 2px; font-weight: 700; font-family: 'Roboto Condensed', Roboto, sans-serif; }
-.unterwegs-stats dd { font-size: 1.25em; font-weight: 800; margin: 0; color: #0F1012; font-family: 'Roboto Condensed', Roboto, sans-serif; }
+.uw-head { margin: 0 0 8px; }
+.uw-head .aheto-heading { margin-bottom: 28px; }
 
-.unterwegs-map {
-  height: 420px;
-  border-radius: 10px;
-  overflow: hidden;
-  z-index: 0;
-}
-@media (max-width: 600px) { .unterwegs-map { height: 320px; } }
+/* Tour-Steckbrief (wie im Buochserhorn-Beitrag) */
+.uw-sb{font-family:Roboto,system-ui,sans-serif;color:#0f1012;background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.08);border-top:5px solid #FD7906;padding:26px 28px;max-width:900px;margin:0 auto 32px}
+.uw-sb-top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.uw-sb-kicker{display:inline-block;color:#FD7906;font:700 12px "Roboto Condensed",Roboto,sans-serif;letter-spacing:.16em;text-transform:uppercase}
+.uw-sb-title{font:800 clamp(22px,3vw,30px)/1.1 "Roboto Condensed",Roboto,sans-serif;text-transform:uppercase;margin:4px 0 6px;color:#0f1012}
+.uw-sb-route{color:#5c6066;font-size:14px}
+.uw-sb-type{background:#0f1012;color:#fff;border-radius:999px;padding:6px 14px;font:700 12px "Roboto Condensed",Roboto,sans-serif;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.uw-sb-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:22px 0 10px}
+.uw-sb-stats div{background:#f4f5f6;border-radius:12px;padding:14px 12px;text-align:center}
+.uw-sb-stats b{display:block;font:800 26px/1 "Roboto Condensed",Roboto,sans-serif;color:#0f1012}
+.uw-sb-stats span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7a7f86;margin-top:6px}
+.uw-sb .unterwegs-profile{margin:6px 0 0}
+.uw-sb .unterwegs-profile figcaption{display:none}
+@media(max-width:640px){.uw-sb{padding:20px}.uw-sb-top{flex-direction:column}}
 
-.unterwegs-photo-icon img {
-  width: 40px; height: 40px; object-fit: cover;
-  border: 2px solid #fff; border-radius: 6px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .4);
-}
-.unterwegs-popup img { width: 100%; height: auto; border-radius: 4px; display: block; }
-.unterwegs-popup div { margin-top: .4em; font-size: .9em; }
+/* Erster Buchstabe gross wie bei den eigenen Beiträgen */
+.uw-head ~ p:first-of-type::first-letter{float:left;font-weight:900;font-size:4.4em;line-height:.82;margin:6px 12px 0 0;color:#c24d00}
 
+/* Höhenprofil */
 .unterwegs-profile { margin: 1em 0 .5em; }
 .unterwegs-profile svg { width: 100%; height: auto; display: block; }
-.unterwegs-profile .area { fill: rgba(255, 97, 56, .15); }
-.unterwegs-profile .line { fill: none; stroke: #FF6138; stroke-width: 2; }
-.unterwegs-profile .axis { stroke: currentColor; opacity: .25; }
-.unterwegs-profile text { font-size: 12px; fill: currentColor; opacity: .7; }
+.unterwegs-profile .area { fill: rgba(253, 121, 6, .22); }
+.unterwegs-profile .line { fill: none; stroke: #FD7906; stroke-width: 2.5; }
+.unterwegs-profile .axis { stroke: currentColor; opacity: .15; }
+.unterwegs-profile text { font-size: 12px; fill: #7a7f86; }
 .unterwegs-profile figcaption { font-size: .85em; opacity: .7; text-align: center; }
 
-.unterwegs-gpx a { display: inline-block; background: #FF6138; color: #fff; padding: .5em 1em; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; text-decoration: none; font-size: .85em; }
+/* Karte */
+.uw-card{background:#fff;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.08);padding:22px 24px;max-width:900px;margin:36px auto}
+.uw-card .uw-sb-kicker{margin-bottom:12px}
+.unterwegs-map { height: 420px; border-radius: 12px; overflow: hidden; z-index: 0; }
+@media (max-width: 600px) { .unterwegs-map { height: 320px; } .uw-card{padding:16px} }
+.unterwegs-photo-icon img { width: 40px; height: 40px; object-fit: cover; border: 2px solid #fff; border-radius: 6px; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.unterwegs-popup img { width: 100%; height: auto; border-radius: 4px; display: block; }
+.unterwegs-popup div { margin-top: .4em; font-size: .9em; }
+.unterwegs-gpx { margin: 16px 0 0; }
+.unterwegs-gpx a { display: inline-block; background: #FF6138; color: #fff !important; padding: .6em 1.2em; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; text-decoration: none; font-size: .85em; border-radius: 4px; }
+
+/* Fotos */
+.uw-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;max-width:900px;margin:24px auto}
+.uw-gallery__item{position:relative;display:block;aspect-ratio:4/3;overflow:hidden;border-radius:10px;background:#0f1012}
+.uw-gallery__item img{width:100%;height:100%;object-fit:cover;transition:transform .4s}
+.uw-gallery__item:hover img{transform:scale(1.05)}
+.uw-gallery__item span{position:absolute;left:0;right:0;bottom:0;padding:18px 12px 10px;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font-size:13px;line-height:1.3}
