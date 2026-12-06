@@ -19,6 +19,12 @@
 .uw-sb .unterwegs-profile figcaption{display:none}
 @media(max-width:640px){.uw-sb{padding:20px}.uw-sb-top{flex-direction:column}}
 
+/* Fliesstext wie in den eigenen Beiträgen (18px Roboto, dunkelgrau) */
+.uw-head ~ p,.uw-head ~ ul,.uw-head ~ ol{font-family:Roboto,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:18px;line-height:1.8;color:#3a3f47;margin:0 0 16px}
+.uw-head ~ p strong,.uw-head ~ p b,.uw-head ~ ul strong{color:#111;font-weight:700}
+.uw-head ~ h2,.uw-head ~ h3{font-family:Roboto,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:35px;line-height:1.2;font-weight:400;color:#141733;margin:28px 0 8px}
+@media(max-width:640px){.uw-head ~ p,.uw-head ~ ul,.uw-head ~ ol{font-size:17px}.uw-head ~ h2,.uw-head ~ h3{font-size:27px}}
+
 /* Erster Buchstabe gross wie bei den eigenen Beiträgen */
 .uw-head ~ p:first-of-type::first-letter{float:left;font-weight:900;font-size:4.4em;line-height:.82;margin:6px 12px 0 0;color:#c24d00}
 
