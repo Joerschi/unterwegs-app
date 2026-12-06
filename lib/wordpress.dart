@@ -36,12 +36,21 @@ class WpClient {
 
   Never _fail(http.Response r) {
     String msg = 'HTTP ${r.statusCode}';
+    String code = '';
     try {
       final j = jsonDecode(r.body);
       if (j is Map && j['message'] != null) msg = '${j['message']} ($msg)';
+      if (j is Map && j['code'] is String) code = j['code'] as String;
     } catch (_) {}
-    if (r.statusCode == 401) {
-      msg = 'Anmeldung fehlgeschlagen: Benutzername oder Anwendungspasswort stimmt nicht. ($msg)';
+    if (code == 'rest_not_logged_in') {
+      msg = 'Die Webseite hat die Anmeldung gar nicht erhalten. Meist sind Anwendungspasswörter '
+          'abgeschaltet (z. B. durch Wordfence: Login Security → Einstellungen → '
+          '„WordPress-Anwendungspasswörter deaktivieren“ ausschalten) oder der Server filtert die Anmeldung heraus.';
+    } else if (code == 'invalid_username' || code == 'incorrect_password' || code == 'invalid_email') {
+      msg = 'Benutzername oder Anwendungspasswort stimmt nicht. Wichtig: nicht das normale Login-Passwort, '
+          'sondern ein Anwendungspasswort aus WordPress → Benutzer → Profil.';
+    } else if (r.statusCode == 401 || r.statusCode == 403) {
+      msg = 'Anmeldung abgelehnt: $msg';
     }
     throw WpException(msg);
   }
