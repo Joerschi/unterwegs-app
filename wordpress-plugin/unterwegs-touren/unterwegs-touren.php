@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Unterwegs – Touren
  * Description: Zeigt Touren aus der Unterwegs-App an: Karte (swisstopo), Höhenprofil, Tour-Steckbrief, Fotos und GPX-Download. Trägt alle Touren automatisch in die Karte auf der Startseite ein. Shortcode: [unterwegs_tour]
- * Version: 1.7.4
+ * Version: 1.7.5
  * Author: howeverto.me
  * License: GPLv2 or later
  * Text Domain: unterwegs-touren
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('UNTERWEGS_VERSION', '1.7.4');
+define('UNTERWEGS_VERSION', '1.7.5');
 
 /* ------------------------------------------------------------------ *
  * 1. Felder, die die App über die REST-API befüllt
@@ -525,3 +525,30 @@ add_action('wp_footer', function () {
     </script>
     <?php
 }, 99);
+
+
+/* ------------------------------------------------------------------ *
+ * 6. Text aus der App reparieren (auch bei schon hochgeladenen Beiträgen)
+ *    - Überschrift, in der versehentlich der ganze Absatz steckt → Überschrift + Absatz
+ *    - **fett** → <strong>
+ * ------------------------------------------------------------------ */
+add_filter('the_content', function ($content) {
+    if (strpos($content, 'unterwegs_kopf') === false && strpos($content, 'uw-head') === false) {
+        return $content;
+    }
+    $content = preg_replace_callback(
+        '#<h3([^>]*)>(.*?)</h3>#s',
+        function ($m) {
+            $inner = trim($m[2]);
+            $parts = preg_split('#\s*(?:\r?\n|<br\s*/?>)\s*#', $inner, 2);
+            if (count($parts) < 2 || trim($parts[1]) === '') {
+                return '<h3' . $m[1] . '>' . str_replace('**', '', $inner) . '</h3>';
+            }
+            $rest = preg_replace('#\s*(?:\r?\n|<br\s*/?>)\s*#', '<br>', trim($parts[1]));
+            return '<h3' . $m[1] . '>' . str_replace('**', '', $parts[0]) . '</h3>' . "\n<p>" . $rest . '</p>';
+        },
+        $content
+    );
+    $content = preg_replace('#\*\*(.+?)\*\*#s', '<strong>$1</strong>', $content);
+    return $content;
+}, 8);
