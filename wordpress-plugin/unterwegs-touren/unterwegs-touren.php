@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Unterwegs – Touren
  * Description: Zeigt Touren aus der Unterwegs-App an: Karte (swisstopo), Höhenprofil, Tour-Steckbrief, Fotos und GPX-Download. Trägt alle Touren automatisch in beide Karten auf der Startseite ein und zeigt die Bildergalerien aller Beiträge im Unterwegs-Stil. Shortcode: [unterwegs_tour]
- * Version: 1.8.0
+ * Version: 1.8.1
  * Author: howeverto.me
  * License: GPLv2 or later
  * Text Domain: unterwegs-touren
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('UNTERWEGS_VERSION', '1.8.0');
+define('UNTERWEGS_VERSION', '1.8.1');
 
 /* ------------------------------------------------------------------ *
  * 1. Felder, die die App über die REST-API befüllt
@@ -324,9 +324,10 @@ function unterwegs_gallery_html($gallery) {
                    class="uw-gallery__item uw-gal__item uw-gal__item--<?php echo esc_attr($layout[$i]); ?>"
                    style="--d:<?php echo (int) (($i % 8) * 70); ?>ms"
                    data-caption="<?php echo esc_attr($cap); ?>"
+                   data-thumb="<?php echo esc_url($thumb); ?>"
                    <?php if ($lat !== null) : ?>data-lat="<?php echo esc_attr($lat); ?>" data-lon="<?php echo esc_attr($lon); ?>"<?php endif; ?>
                    data-elementor-open-lightbox="no">
-                    <img src="<?php echo esc_url($thumb); ?>" alt="<?php echo esc_attr(!empty($g['alt']) ? $g['alt'] : $cap); ?>" loading="lazy">
+                    <img src="<?php echo esc_url($thumb); ?>" alt="<?php echo esc_attr(!empty($g['alt']) ? $g['alt'] : $cap); ?>" loading="lazy" class="no-lazyload skip-lazy" data-skip-lazy="1">
                     <span class="uw-gal__shade"></span>
                     <span class="uw-gal__num"><?php echo str_pad((string) ($i + 1), 2, '0', STR_PAD_LEFT); ?></span>
                     <?php if ($cap !== '' || $lat !== null) : ?>

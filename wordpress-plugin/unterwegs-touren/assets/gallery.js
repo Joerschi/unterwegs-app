@@ -7,6 +7,12 @@
   var items = [], idx = 0, timer = null, playing = false, t0 = 0, raf = null;
   var touch = null;
 
+  // Vorschaubild-URL: data-thumb (Lazy-Load-Plugins wie Smush ersetzen img.src durch Platzhalter)
+  function thumbOf(a) {
+    var img = a.querySelector('img');
+    return a.dataset.thumb || (img && (img.dataset.src || img.dataset.lazySrc || img.currentSrc || img.src)) || a.getAttribute('href');
+  }
+
   function el(tag, cls, html) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -46,7 +52,7 @@
       var a = items[idx];
       close();
       document.dispatchEvent(new CustomEvent('uw:showOnMap', {
-        detail: { lat: +a.dataset.lat, lon: +a.dataset.lon, caption: a.dataset.caption || '', img: a.querySelector('img').src }
+        detail: { lat: +a.dataset.lat, lon: +a.dataset.lon, caption: a.dataset.caption || '', img: thumbOf(a) }
       }));
     };
     stage.addEventListener('click', function (e) {
@@ -71,7 +77,7 @@
     bars.innerHTML = '';
     items.forEach(function (a, i) {
       var t = el('button', 'uw-lb__thumb');
-      t.style.backgroundImage = 'url("' + a.querySelector('img').src + '")';
+      t.style.backgroundImage = 'url("' + thumbOf(a) + '")';
       t.onclick = function () { go(i, true); };
       strip.appendChild(t);
       bars.appendChild(el('span', '', '<i></i>'));
@@ -91,7 +97,7 @@
     setTimeout(function () { old.forEach(function (o) { o.remove(); }); }, 450);
     if (img.complete) img.classList.add('is-in');
 
-    lb.querySelector('.uw-lb__bg').style.backgroundImage = 'url("' + a.querySelector('img').src + '")';
+    lb.querySelector('.uw-lb__bg').style.backgroundImage = 'url("' + thumbOf(a) + '")';
     cap.textContent = a.dataset.caption || '';
     count.textContent = String(idx + 1).padStart(2, '0') + ' / ' + String(items.length).padStart(2, '0');
     mapBtn.style.display = a.dataset.lat ? '' : 'none';
