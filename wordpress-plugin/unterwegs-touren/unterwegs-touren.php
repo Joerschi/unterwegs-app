@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Unterwegs – Touren
  * Description: Zeigt Touren aus der Unterwegs-App an: Karte (swisstopo), Höhenprofil, Tour-Steckbrief, Fotos und GPX-Download. Trägt alle Touren automatisch in die Karte auf der Startseite ein. Shortcode: [unterwegs_tour]
- * Version: 1.5.0
+ * Version: 1.6.0
  * Author: howeverto.me
  * License: GPLv2 or later
  * Text Domain: unterwegs-touren
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('UNTERWEGS_VERSION', '1.5.0');
+define('UNTERWEGS_VERSION', '1.6.0');
 
 /* ------------------------------------------------------------------ *
  * 1. Felder, die die App über die REST-API befüllt
@@ -257,14 +257,26 @@ function unterwegs_render_tour($atts = []) {
             $thumb = !empty($p['id']) ? wp_get_attachment_image_url((int) $p['id'], 'large') : $p['url'];
             return ['full' => $full ?: $p['url'], 'thumb' => $thumb ?: $p['url'], 'caption' => $p['caption'] ?? ''];
         }, $photos)));
-        if ($gallery) : ?>
-            <div class="uw-gallery">
-                <?php foreach ($gallery as $g) : ?>
-                    <a href="<?php echo esc_url($g['full']); ?>" class="uw-gallery__item" target="_blank" rel="noopener">
-                        <img src="<?php echo esc_url($g['thumb']); ?>" alt="<?php echo esc_attr($g['caption']); ?>" loading="lazy">
-                        <?php if ($g['caption'] !== '') : ?><span><?php echo esc_html($g['caption']); ?></span><?php endif; ?>
-                    </a>
-                <?php endforeach; ?>
+        if ($gallery) :
+            wp_enqueue_script('unterwegs-gallery', plugins_url('assets/gallery.js', __FILE__), [], UNTERWEGS_VERSION, true);
+            $shown = 9;
+            $total = count($gallery);
+            ?>
+            <div class="uw-gallery-wrap">
+                <span class="uw-sb-kicker">Bilder von unterwegs</span>
+                <div class="uw-gallery uw-gallery--n<?php echo min($total, $shown); ?>" data-uw-gallery>
+                    <?php foreach ($gallery as $i => $g) : ?>
+                        <a href="<?php echo esc_url($g['full']); ?>"
+                           class="uw-gallery__item<?php echo $i >= $shown ? ' is-hidden' : ''; ?>"
+                           data-caption="<?php echo esc_attr($g['caption']); ?>"
+                           data-elementor-open-lightbox="no">
+                            <img src="<?php echo esc_url($g['thumb']); ?>" alt="<?php echo esc_attr($g['caption']); ?>" loading="lazy">
+                            <?php if ($i === $shown - 1 && $total > $shown) : ?>
+                                <em class="uw-gallery__more">+<?php echo (int) ($total - $shown); ?></em>
+                            <?php endif; ?>
+                        </a>
+                    <?php endforeach; ?>
+                </div>
             </div>
         <?php endif; ?>
     </div>
@@ -454,3 +466,25 @@ add_action('wp_enqueue_scripts', function () {
         'before'
     );
 });
+
+/* ------------------------------------------------------------------ *
+ * 5. Galerien auf der ganzen Seite: nur EINE Lightbox
+ *    Theme-Galerien (lightGallery, .js-popup-gallery-link) öffneten zusätzlich
+ *    die Elementor-Lightbox – die beiden lagen übereinander.
+ * ------------------------------------------------------------------ */
+add_action('wp_footer', function () {
+    ?>
+    <script>
+    (function () {
+      function fix(root) {
+        (root || document).querySelectorAll('.js-popup-gallery-link, .js-aheto-lg a, [data-uw-gallery] a').forEach(function (a) {
+          a.setAttribute('data-elementor-open-lightbox', 'no');
+        });
+      }
+      fix();
+      document.addEventListener('DOMContentLoaded', function () { fix(); });
+      new MutationObserver(function () { fix(); }).observe(document.documentElement, { childList: true, subtree: true });
+    })();
+    </script>
+    <?php
+}, 99);
