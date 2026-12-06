@@ -17,6 +17,7 @@ import '../widgets/elevation_chart.dart';
 import '../widgets/tour_map.dart';
 import '../wordpress.dart';
 import 'share_card.dart';
+import '../tour_actions.dart';
 
 class TourDetailScreen extends StatefulWidget {
   final Tour tour;
@@ -207,6 +208,16 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
 
   bool _generating = false;
 
+  Future<void> _linkHealth() async {
+    final day = t.points.isNotEmpty ? t.points.first.time : t.created;
+    final w = await pickWorkout(context, day);
+    if (w == null) return;
+    await applyWorkout(t, w);
+    if (!mounted) return;
+    setState(() => _steps = t.importSteps ?? _steps);
+    _snack('Daten aus Samsung Health übernommen');
+  }
+
   Future<void> _addGpx() async {
     final r = await pickGpx(context);
     if (r == null) return;
@@ -310,6 +321,22 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
     final tt = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(title: Text(t.displayTitle), actions: [
+        PopupMenuButton<String>(
+          onSelected: (v) async {
+            if (v == 'health') {
+              _linkHealth();
+            } else if (v == 'gpx') {
+              _addGpx();
+            } else if (v == 'delete') {
+              if (await deleteTour(context, t) && mounted) Navigator.of(context).pop();
+            }
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'health', child: Text('Samsung-Health-Training übernehmen')),
+            PopupMenuItem(value: 'gpx', child: Text(t.hasTrack ? 'Strecke durch GPX ersetzen' : 'GPX-Datei hinzufügen')),
+            const PopupMenuItem(value: 'delete', child: Text('Tour löschen')),
+          ],
+        ),
         IconButton(
           tooltip: 'Als Story teilen',
           icon: const Icon(Icons.ios_share),
@@ -386,6 +413,18 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                     if (t.hasTrack) _chip(Icons.landscape, '${fmtMeters(st.minEle)} – ${fmtMeters(st.maxEle)}'),
                   ],
                 ),
+                if (t.importId == null) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _linkHealth,
+                    icon: const Icon(Icons.favorite_outline),
+                    label: const Text('Daten aus Samsung Health übernehmen'),
+                  ),
+                ] else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('Kalorien und Schritte aus Samsung Health', style: tt.bodySmall),
+                  ),
                 const SizedBox(height: 4),
                 if (t.hasTrack) Text(
                   t.elevationCorrected

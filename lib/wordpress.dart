@@ -153,6 +153,14 @@ class WpClient {
     return (j['id'] as int, (j['link'] as String?) ?? _base);
   }
 
+  /// Beitrag in den Papierkorb legen
+  Future<void> trashPost(int id) async {
+    final r = await http
+        .post(_u('/wp/v2/posts/$id', {'_method': 'DELETE'}), headers: _auth)
+        .timeout(const Duration(seconds: 30));
+    if (r.statusCode != 200 && r.statusCode != 410) _fail(r);
+  }
+
   String editLink(int postId) => '$_base/wp-admin/post.php?post=$postId&action=edit';
 
   /// höchstens ~2500 Punkte: [lat, lon, ele]

@@ -5,6 +5,7 @@ import '../models.dart';
 import '../storage.dart';
 import '../tracker.dart';
 import '../workouts.dart';
+import '../tour_actions.dart';
 import 'import_workouts.dart';
 import 'settings.dart';
 import 'tour_detail.dart';
@@ -52,6 +53,44 @@ class _HomeScreenState extends State<HomeScreen> {
     if (tracker.recording && tracker.tour != null) {
       return _open(tracker.tour!);
     }
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.play_circle_outline),
+            title: const Text('Jetzt aufzeichnen'),
+            subtitle: const Text('GPS-Strecke mit der App aufnehmen'),
+            onTap: () => Navigator.pop(c, 'record'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.favorite_outline),
+            title: const Text('Aus Samsung Health'),
+            subtitle: const Text('Training von heute oder früher übernehmen'),
+            onTap: () => Navigator.pop(c, 'health'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.route_outlined),
+            title: const Text('GPX-Datei importieren'),
+            subtitle: const Text('z. B. aus Relive, Komoot, Strava'),
+            onTap: () => Navigator.pop(c, 'gpx'),
+          ),
+        ]),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'health') {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ImportWorkoutsScreen()));
+      _reload();
+      return;
+    }
+    if (choice == 'gpx') {
+      final tours = await importGpxAsTours(context);
+      await _reload();
+      if (tours.length == 1 && mounted) _open(tours.first);
+      return;
+    }
     final t = Tour.create();
     await TourStore.instance.save(t);
     if (!mounted) return;
@@ -61,22 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _delete(Tour t) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Tour löschen?'),
-        content: Text(
-            '„${t.displayTitle}“ und die Fotos werden vom Handy gelöscht. Ein bereits hochgeladener Beitrag bleibt auf der Webseite.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Abbrechen')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Löschen')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    if (Tracker.instance.tour?.id == t.id) await Tracker.instance.stop();
-    await TourStore.instance.delete(t);
-    _reload();
+    if (await deleteTour(context, t)) _reload();
   }
 
   @override
@@ -149,7 +173,23 @@ class _HomeScreenState extends State<HomeScreen> {
                       final st = t.stats;
                       final running = Tracker.instance.tour?.id == t.id &&
                           Tracker.instance.recording;
-                      return Card(
+                      return Dismissible(
+                        key: ValueKey(t.id),
+                        direction: DismissDirection.endToStart,
+                        confirmDismiss: (_) async {
+                          final ok = await deleteTour(context, t);
+                          if (ok) _reload();
+                          return false;
+                        },
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 24),
+                          decoration: BoxDecoration(
+                              color: Theme.of(context).colorScheme.error,
+                              borderRadius: BorderRadius.circular(10)),
+                          child: const Icon(Icons.delete_outline, color: Colors.white),
+                        ),
+                        child: Card(
                         child: ListTile(
                           onTap: () => _open(t),
                           onLongPress: () => _delete(t),
@@ -174,7 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ].join(' · ')),
                           trailing: const Icon(Icons.chevron_right),
                         ),
-                      );
+                      ));
                     },
                   ),
                 ),

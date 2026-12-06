@@ -1,0 +1,117 @@
+import 'package:flutter/material.dart';
+
+import 'format.dart';
+import 'models.dart';
+import 'storage.dart';
+import 'tracker.dart';
+import 'wordpress.dart';
+import 'workouts.dart';
+
+/// Tour löschen – optional auch den Beitrag auf der Webseite in den Papierkorb.
+Future<bool> deleteTour(BuildContext context, Tour t) async {
+  var alsoWeb = false;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, setS) => AlertDialog(
+        title: const Text('Tour löschen?'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('„${t.displayTitle}“ und ihre Fotos werden vom Handy gelöscht.'),
+          if (t.wpPostId != null)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: alsoWeb,
+              onChanged: (v) => setS(() => alsoWeb = v ?? false),
+              title: const Text('Auch den Beitrag auf howeverto.me in den Papierkorb legen'),
+            ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Abbrechen')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Löschen')),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return false;
+  if (alsoWeb && t.wpPostId != null) {
+    try {
+      await WpClient(await WpSettings.load()).trashPost(t.wpPostId!);
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Beitrag konnte nicht gelöscht werden: $e')));
+      }
+    }
+  }
+  if (Tracker.instance.tour?.id == t.id) await Tracker.instance.stop();
+  await TourStore.instance.delete(t);
+  return true;
+}
+
+/// Zeigt die Trainings aus Samsung Health eines Tages zur Auswahl.
+Future<Workout?> pickWorkout(BuildContext context, DateTime day) async {
+  final err = await WorkoutService.ensureAccess();
+  if (err != null) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+    }
+    return null;
+  }
+  final all = await WorkoutService.load(days: DateTime.now().difference(day).inDays + 2);
+  final list = all
+      .where((w) => w.start.year == day.year && w.start.month == day.month && w.start.day == day.day)
+      .toList();
+  if (!context.mounted) return null;
+  return showModalBottomSheet<Workout>(
+    context: context,
+    showDragHandle: true,
+    builder: (c) => SafeArea(
+      child: list.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+              child: Text(
+                'Keine Trainings am ${fmtDate(day)} gefunden.\n\n'
+                'Ist das Training in Samsung Health gespeichert und die Synchronisation mit '
+                'Health Connect eingeschaltet? Manchmal dauert es ein paar Minuten, bis es ankommt.',
+              ),
+            )
+          : ListView(
+              shrinkWrap: true,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text('Training vom ${fmtDate(day)} wählen',
+                      style: Theme.of(c).textTheme.titleMedium),
+                ),
+                for (final w in list)
+                  ListTile(
+                    leading: Text(w.label.split(' ').first, style: const TextStyle(fontSize: 26)),
+                    title: Text(w.label.replaceFirst(RegExp(r'^\S+\s'), '')),
+                    subtitle: Text([
+                      '${w.start.hour}:${w.start.minute.toString().padLeft(2, '0')}–'
+                          '${w.end.hour}:${w.end.minute.toString().padLeft(2, '0')} Uhr',
+                      if (w.distance != null && w.distance! > 0) fmtDistance(w.distance!),
+                      if (w.calories != null && w.calories! > 0) '${w.calories} kcal',
+                    ].join(' · ')),
+                    onTap: () => Navigator.pop(c, w),
+                  ),
+              ],
+            ),
+    ),
+  );
+}
+
+/// Übernimmt die Daten eines Trainings in eine bestehende Tour.
+Future<void> applyWorkout(Tour t, Workout w) async {
+  final steps = w.steps ?? await WorkoutService.stepsBetween(w.start, w.end);
+  t.importId = w.id;
+  t.importStart = w.start;
+  t.importEnd = w.end;
+  t.importDistance = w.distance;
+  t.importCalories = w.calories;
+  t.importSteps = steps;
+  if (t.activity.isEmpty) t.activity = w.type;
+  if (t.source.isEmpty) t.source = 'Samsung Health';
+  t.finished = true;
+  await TourStore.instance.save(t);
+}

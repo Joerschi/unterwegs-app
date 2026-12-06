@@ -11,6 +11,7 @@ import '../storage.dart';
 import '../tracker.dart';
 import '../widgets/tour_map.dart';
 import 'tour_detail.dart';
+import '../tour_actions.dart';
 
 class TrackingScreen extends StatefulWidget {
   final Tour tour;
@@ -119,6 +120,25 @@ class _TrackingScreenState extends State<TrackingScreen> {
       appBar: AppBar(
         title: Text(t.displayTitle),
         actions: [
+          PopupMenuButton<String>(
+            onSelected: (v) async {
+              if (v == 'health') {
+                final w = await pickWorkout(context, t.created);
+                if (w == null) return;
+                if (_isThisTour && tracker.recording) await tracker.stop();
+                await applyWorkout(t, w);
+                if (!context.mounted) return;
+                Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(builder: (_) => TourDetailScreen(tour: t)));
+              } else if (v == 'delete') {
+                if (await deleteTour(context, t) && context.mounted) Navigator.of(context).pop();
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'health', child: Text('Training aus Samsung Health übernehmen')),
+              PopupMenuItem(value: 'delete', child: Text('Tour löschen')),
+            ],
+          ),
           IconButton(
             tooltip: _follow ? 'Karte frei bewegen' : 'Standort folgen',
             icon: Icon(_follow ? Icons.my_location : Icons.location_searching),
