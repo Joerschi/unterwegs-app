@@ -1,0 +1,235 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+
+import '../elevation.dart';
+import '../format.dart';
+import '../gpx.dart';
+import '../models.dart';
+import '../storage.dart';
+import '../workouts.dart';
+
+/// Übernimmt Trainings aus Samsung Health (über Health Connect) ins Touren-Tagebuch.
+class ImportWorkoutsScreen extends StatefulWidget {
+  const ImportWorkoutsScreen({super.key});
+
+  @override
+  State<ImportWorkoutsScreen> createState() => _ImportWorkoutsScreenState();
+}
+
+class _ImportWorkoutsScreenState extends State<ImportWorkoutsScreen> {
+  List<Workout> _all = [];
+  Set<String> _imported = {};
+  final Set<String> _selected = {};
+  bool _loading = true;
+  bool _onlyOutdoor = true;
+  int _days = 90;
+  String? _error;
+  bool _busy = false;
+
+  static const _outdoor = {
+    'HIKING', 'WALKING', 'RUNNING', 'BIKING', 'MOUNTAIN_BIKING', 'ROCK_CLIMBING', 'SKIING',
+    'CROSS_COUNTRY_SKIING', 'SNOWBOARDING', 'SNOWSHOEING', 'SWIMMING_OPEN_WATER', 'OTHER',
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final err = await WorkoutService.ensureAccess();
+    if (err != null) {
+      if (mounted) {
+        setState(() {
+          _error = err;
+          _loading = false;
+        });
+      }
+      return;
+    }
+    try {
+      final w = await WorkoutService.load(days: _days);
+      final tours = await TourStore.instance.loadAll();
+      if (!mounted) return;
+      setState(() {
+        _all = w;
+        _imported = tours.map((t) => t.importId).whereType<String>().toSet();
+        _loading = false;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = 'Trainings konnten nicht gelesen werden: $e';
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  List<Workout> get _list =>
+      _onlyOutdoor ? _all.where((w) => _outdoor.contains(w.type)).toList() : _all;
+
+  Future<void> _import() async {
+    setState(() => _busy = true);
+    var n = 0;
+    for (final w in _all.where((w) => _selected.contains(w.id))) {
+      final steps = w.steps ?? await WorkoutService.stepsBetween(w.start, w.end);
+      await TourStore.instance.save(WorkoutService.toTour(w, steps: steps));
+      n++;
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _imported.addAll(_selected);
+      _selected.clear();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('$n ${n == 1 ? 'Training' : 'Trainings'} ins Touren-Tagebuch übernommen')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = _list;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Aus Samsung Health'),
+        actions: [
+          PopupMenuButton<int>(
+            tooltip: 'Zeitraum',
+            icon: const Icon(Icons.date_range),
+            onSelected: (d) {
+              _days = d;
+              _load();
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 30, child: Text('Letzte 30 Tage')),
+              PopupMenuItem(value: 90, child: Text('Letzte 90 Tage')),
+              PopupMenuItem(value: 365, child: Text('Letztes Jahr')),
+              PopupMenuItem(value: 1825, child: Text('Letzte 5 Jahre')),
+            ],
+          ),
+        ],
+      ),
+      floatingActionButton: _selected.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _busy ? null : _import,
+              icon: const Icon(Icons.download),
+              label: Text('${_selected.length} übernehmen'),
+            ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(_error!, textAlign: TextAlign.center),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Tipp: In Samsung Health → Einstellungen → Health Connect die Synchronisation einschalten.',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(onPressed: _load, child: const Text('Nochmals versuchen')),
+                    ]),
+                  ),
+                )
+              : Column(children: [
+                  SwitchListTile(
+                    title: const Text('Nur Draussen-Aktivitäten'),
+                    subtitle: Text('${list.length} von ${_all.length} Trainings'),
+                    value: _onlyOutdoor,
+                    onChanged: (v) => setState(() => _onlyOutdoor = v),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: list.isEmpty
+                        ? const Center(
+                            child: Padding(
+                              padding: EdgeInsets.all(24),
+                              child: Text(
+                                'Keine Trainings gefunden.\nIst in Samsung Health die Synchronisation mit Health Connect an?',
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.only(bottom: 96),
+                            itemCount: list.length,
+                            itemBuilder: (_, i) {
+                              final w = list[i];
+                              final done = _imported.contains(w.id);
+                              return CheckboxListTile(
+                                value: done || _selected.contains(w.id),
+                                onChanged: done
+                                    ? null
+                                    : (v) => setState(() {
+                                          if (v == true) {
+                                            _selected.add(w.id);
+                                          } else {
+                                            _selected.remove(w.id);
+                                          }
+                                        }),
+                                title: Text('${w.label} · ${fmtDate(w.start)}'),
+                                subtitle: Text([
+                                  '${w.start.hour}:${w.start.minute.toString().padLeft(2, '0')} Uhr',
+                                  fmtHours(w.end.difference(w.start)),
+                                  if (w.distance != null && w.distance! > 0) fmtDistance(w.distance!),
+                                  if (w.calories != null && w.calories! > 0) '${w.calories} kcal',
+                                  if (done) 'schon übernommen',
+                                ].join(' · ')),
+                              );
+                            },
+                          ),
+                  ),
+                ]),
+    );
+  }
+}
+
+/// GPX-Datei auswählen und einlesen. Gibt null zurück, wenn abgebrochen.
+Future<(List<TrackPoint>, String?)?> pickGpx(BuildContext context) async {
+  final res = await FilePicker.platform.pickFiles(type: FileType.any);
+  final path = res?.files.single.path;
+  if (path == null) return null;
+  try {
+    final xml = await File(path).readAsString();
+    final pts = Gpx.parse(xml);
+    if (pts.length < 2) throw const FormatException('keine Trackpunkte gefunden');
+    return (pts, Gpx.name(xml));
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Das ist keine lesbare GPX-Datei ($e).')));
+    }
+    return null;
+  }
+}
+
+/// Neue Tour aus einer GPX-Datei
+Future<Tour?> importGpxAsTour(BuildContext context) async {
+  final r = await pickGpx(context);
+  if (r == null) return null;
+  final (pts, name) = r;
+  final t = Tour(
+    id: 'gpx_${DateTime.now().millisecondsSinceEpoch}',
+    created: pts.first.time,
+    title: name ?? '',
+    points: pts,
+    finished: true,
+    source: 'GPX',
+  );
+  try {
+    await ElevationService.correct(t);
+  } catch (_) {}
+  await TourStore.instance.save(t);
+  return t;
+}

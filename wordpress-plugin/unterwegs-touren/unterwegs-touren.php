@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Unterwegs – Touren
  * Description: Zeigt Wanderungen aus der Unterwegs-App an: Karte (swisstopo), Höhenprofil, Tour-Steckbrief, Fotos und GPX-Download. Shortcode: [unterwegs_tour]
- * Version: 1.1.0
+ * Version: 1.2.0
  * Author: howeverto.me
  * License: GPLv2 or later
  * Text Domain: unterwegs-touren
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('UNTERWEGS_VERSION', '1.1.0');
+define('UNTERWEGS_VERSION', '1.2.0');
 
 /* ------------------------------------------------------------------ *
  * 1. Felder, die die App über die REST-API befüllt
@@ -57,7 +57,8 @@ function unterwegs_render_tour($atts = []) {
     $photos = unterwegs_json_meta($post_id, 'unterwegs_photos') ?: [];
     $diff   = (string) get_post_meta($post_id, 'unterwegs_difficulty', true);
 
-    if (count($track) < 2) {
+    $has_track = count($track) >= 2;
+    if (!$has_track && !$stats) {
         return '';
     }
 
@@ -94,11 +95,14 @@ function unterwegs_render_tour($atts = []) {
     if (isset($stats['distance_m'])) {
         $items['Distanz'] = number_format($stats['distance_m'] / 1000, 1, '.', "'") . ' km';
     }
-    if (isset($stats['ascent_m'])) {
+    if (!empty($stats['ascent_m'])) {
         $items['Aufstieg'] = number_format($stats['ascent_m'], 0, '.', "'") . ' m';
     }
-    if (isset($stats['descent_m'])) {
+    if (!empty($stats['descent_m'])) {
         $items['Abstieg'] = number_format($stats['descent_m'], 0, '.', "'") . ' m';
+    }
+    if (!empty($stats['calories'])) {
+        $items['Kalorien'] = number_format($stats['calories'], 0, '.', "'") . ' kcal';
     }
     if (!empty($stats['moving_s'])) {
         $items['Gehzeit'] = unterwegs_hours($stats['moving_s']);
@@ -106,7 +110,7 @@ function unterwegs_render_tour($atts = []) {
     if (!empty($stats['steps'])) {
         $items['Schritte'] = number_format($stats['steps'], 0, '.', "'");
     }
-    if (isset($stats['max_ele'])) {
+    if ($has_track && isset($stats['max_ele'])) {
         $items['Höchster Punkt'] = number_format($stats['max_ele'], 0, '.', "'") . ' m ü. M.';
     }
     if ($diff && isset($labels[$diff])) {
@@ -126,6 +130,7 @@ function unterwegs_render_tour($atts = []) {
                 <?php endforeach; ?>
             </dl>
         <?php endif; ?>
+        <?php if ($has_track) : ?>
         <div id="<?php echo esc_attr($map_id); ?>" class="unterwegs-map"></div>
         <script type="application/json" class="unterwegs-data" data-map="<?php echo esc_attr($map_id); ?>">
             <?php echo wp_json_encode($map_data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES); ?>
@@ -134,6 +139,7 @@ function unterwegs_render_tour($atts = []) {
         <p class="unterwegs-gpx">
             <a href="<?php echo esc_url($gpx_url); ?>" download>⬇ GPX-Datei herunterladen</a>
         </p>
+        <?php endif; ?>
     </div>
     <?php
     return ob_get_clean();

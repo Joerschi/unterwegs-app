@@ -111,7 +111,12 @@ class WpClient {
       if (t.photos.isNotEmpty) 'featured_media': t.photos.first.wpId,
       'meta': {
         'unterwegs_track': jsonEncode(_simplify(t.points)),
-        'unterwegs_stats': jsonEncode({...stats.toJson(), if (steps != null) 'steps': steps}),
+        'unterwegs_stats': jsonEncode({
+          ...stats.toJson(),
+          if (steps != null) 'steps': steps,
+          if (t.importCalories != null) 'calories': t.importCalories,
+          if (t.activity.isNotEmpty) 'activity': t.activity,
+        }),
         'unterwegs_photos': jsonEncode(t.photos
             .where((p) => p.wpId != null)
             .map((p) => {

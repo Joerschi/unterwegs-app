@@ -128,8 +128,12 @@ class TextGenerator {
       }
       route.write('. ');
     }
-    route.write('Insgesamt waren es $km mit $up Höhenmetern im Aufstieg'
-        '${down > 0 ? ' und $down im Abstieg' : ''}. ');
+    if (t.hasTrack) {
+      route.write('Insgesamt waren es $km mit $up Höhenmetern im Aufstieg'
+          '${down > 0 ? ' und $down im Abstieg' : ''}. ');
+    } else if (st.distance > 0) {
+      route.write('Insgesamt waren es $km. ');
+    }
     route.write('Reine Gehzeit: rund $hours.');
     if (maxEle != null) route.write(' Der höchste Punkt lag auf $maxEle m ü. M.');
     b.writeln(route.toString().trim());
@@ -166,7 +170,7 @@ class TextGenerator {
         : _pick(['Wieder unterwegs 🥾', 'Bergtag ⛰️']);
     final insta = StringBuffer()
       ..writeln(first)
-      ..writeln('$km · ↑ $up m · $hours')
+      ..writeln(t.hasTrack ? '$km · ↑ $up m · $hours' : [if (st.distance > 0) km, hours].join(' · '))
       ..writeln()
       ..writeln('Ganze Tour mit Karte auf howeverto.me 🔗');
 

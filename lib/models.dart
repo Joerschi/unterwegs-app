@@ -106,6 +106,16 @@ class Tour {
   final List<TourPhoto> photos;
   bool finished;
   bool elevationCorrected;
+
+  /// Aus Samsung Health / Health Connect übernommen (ohne GPS-Strecke)
+  String activity;
+  String source;
+  String? importId;
+  DateTime? importStart;
+  DateTime? importEnd;
+  double? importDistance; // m
+  int? importCalories;
+  int? importSteps;
   int? wpPostId;
   String? wpLink;
 
@@ -120,6 +130,14 @@ class Tour {
     List<TourPhoto>? photos,
     this.finished = false,
     this.elevationCorrected = false,
+    this.activity = '',
+    this.source = '',
+    this.importId,
+    this.importStart,
+    this.importEnd,
+    this.importDistance,
+    this.importCalories,
+    this.importSteps,
     this.wpPostId,
     this.wpLink,
   })  : points = points ?? [],
@@ -147,6 +165,14 @@ class Tour {
         'photos': photos.map((p) => p.toJson()).toList(),
         'finished': finished,
         'elevationCorrected': elevationCorrected,
+        'activity': activity,
+        'source': source,
+        'importId': importId,
+        'importStart': importStart?.millisecondsSinceEpoch,
+        'importEnd': importEnd?.millisecondsSinceEpoch,
+        'importDistance': importDistance,
+        'importCalories': importCalories,
+        'importSteps': importSteps,
         'wpPostId': wpPostId,
         'wpLink': wpLink,
       };
@@ -166,11 +192,33 @@ class Tour {
             .toList(),
         finished: (j['finished'] as bool?) ?? false,
         elevationCorrected: (j['elevationCorrected'] as bool?) ?? false,
+        activity: (j['activity'] as String?) ?? '',
+        source: (j['source'] as String?) ?? '',
+        importId: j['importId'] as String?,
+        importStart: j['importStart'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['importStart'] as int),
+        importEnd: j['importEnd'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['importEnd'] as int),
+        importDistance: (j['importDistance'] as num?)?.toDouble(),
+        importCalories: j['importCalories'] as int?,
+        importSteps: j['importSteps'] as int?,
         wpPostId: j['wpPostId'] as int?,
         wpLink: j['wpLink'] as String?,
       );
 
-  TourStats get stats => TourStats.compute(points);
+  bool get hasTrack => points.length >= 2;
+
+  TourStats get stats {
+    if (hasTrack || importStart == null || importEnd == null) {
+      return TourStats.compute(points);
+    }
+    final d = importEnd!.difference(importStart!);
+    return TourStats(
+      distance: importDistance ?? 0,
+      duration: d,
+      moving: d,
+      start: importStart,
+      end: importEnd,
+    );
+  }
 }
 
 /// Entfernung zwischen zwei Koordinaten in Metern.

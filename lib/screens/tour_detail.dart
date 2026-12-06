@@ -8,6 +8,8 @@ import '../format.dart';
 import '../gallery.dart';
 import '../steps.dart';
 import '../textgen.dart';
+import '../elevation.dart';
+import 'import_workouts.dart';
 import '../models.dart';
 import '../photos.dart';
 import '../storage.dart';
@@ -34,7 +36,9 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
   void initState() {
     super.initState();
     final st = widget.tour.stats;
-    if (st.start != null && st.end != null) {
+    if (widget.tour.importSteps != null) {
+      _steps = widget.tour.importSteps;
+    } else if (st.start != null && st.end != null) {
       StepsService.between(st.start!, st.end!).then((v) {
         if (mounted && v != null && v > 0) setState(() => _steps = v);
       });
@@ -203,6 +207,20 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
 
   bool _generating = false;
 
+  Future<void> _addGpx() async {
+    final r = await pickGpx(context);
+    if (r == null) return;
+    final (pts, _) = r;
+    t.points
+      ..clear()
+      ..addAll(pts);
+    try {
+      await ElevationService.correct(t);
+    } catch (_) {}
+    await TourStore.instance.save(t);
+    if (mounted) setState(() {});
+  }
+
   Future<void> _generate() async {
     if (_text.text.trim().isNotEmpty && t.text != _text.text) _saveFields();
     if (_text.text.trim().isNotEmpty) {
@@ -323,10 +341,31 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.only(bottom: 32),
         children: [
-          SizedBox(
-            height: 260,
-            child: TourMap(points: t.points, photos: t.photos, onPhotoTap: _editPhoto),
-          ),
+          if (t.hasTrack)
+            SizedBox(
+              height: 260,
+              child: TourMap(points: t.points, photos: t.photos, onPhotoTap: _editPhoto),
+            )
+          else
+            Card(
+              margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t.source.isNotEmpty ? 'Aus ${t.source} übernommen' : 'Keine GPS-Strecke',
+                      style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 4),
+                  const Text('Die Strecke fehlt noch. Lade eine GPX-Datei (z. B. aus dem '
+                      'Samsung-Health-Datenexport, Komoot oder Strava), dann gibt es Karte und Höhenprofil.'),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _addGpx,
+                    icon: const Icon(Icons.route_outlined),
+                    label: const Text('GPX-Datei hinzufügen'),
+                  ),
+                ]),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -337,16 +376,18 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                   runSpacing: 8,
                   children: [
                     _chip(Icons.straighten, fmtDistance(st.distance)),
-                    _chip(Icons.north_east, '${st.ascent.round()} m'),
-                    _chip(Icons.south_east, '${st.descent.round()} m'),
+                    if (t.hasTrack) _chip(Icons.north_east, '${st.ascent.round()} m'),
+                    if (t.hasTrack) _chip(Icons.south_east, '${st.descent.round()} m'),
+                    if (t.importCalories != null && t.importCalories! > 0)
+                      _chip(Icons.local_fire_department_outlined, '${t.importCalories} kcal'),
                     _chip(Icons.schedule, fmtHours(st.moving), tip: 'Gehzeit'),
                     _chip(Icons.timer_outlined, fmtHours(st.duration), tip: 'Gesamtzeit'),
                     if (_steps != null) _chip(Icons.directions_walk, '$_steps Schritte'),
-                    _chip(Icons.landscape, '${fmtMeters(st.minEle)} – ${fmtMeters(st.maxEle)}'),
+                    if (t.hasTrack) _chip(Icons.landscape, '${fmtMeters(st.minEle)} – ${fmtMeters(st.maxEle)}'),
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text(
+                if (t.hasTrack) Text(
                   t.elevationCorrected
                       ? 'Höhen aus dem swisstopo-Höhenmodell'
                       : 'Höhen vom GPS (ungenauer)',

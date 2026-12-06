@@ -4,6 +4,8 @@ import '../format.dart';
 import '../models.dart';
 import '../storage.dart';
 import '../tracker.dart';
+import '../workouts.dart';
+import 'import_workouts.dart';
 import 'settings.dart';
 import 'tour_detail.dart';
 import 'tracking.dart';
@@ -83,6 +85,41 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Text('Unterwegs'),
         actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Importieren',
+            icon: const Icon(Icons.download_outlined),
+            onSelected: (v) async {
+              if (v == 'health') {
+                await Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const ImportWorkoutsScreen()));
+                _reload();
+              } else {
+                final t = await importGpxAsTour(context);
+                if (t != null) {
+                  await _reload();
+                  if (mounted) _open(t);
+                }
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'health',
+                child: ListTile(
+                  leading: Icon(Icons.favorite_outline),
+                  title: Text('Trainings aus Samsung Health'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              PopupMenuItem(
+                value: 'gpx',
+                child: ListTile(
+                  leading: Icon(Icons.route_outlined),
+                  title: Text('GPX-Datei'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ],
+          ),
           IconButton(
             tooltip: 'Einstellungen',
             icon: const Icon(Icons.settings_outlined),
@@ -119,17 +156,19 @@ class _HomeScreenState extends State<HomeScreen> {
                           onTap: () => _open(t),
                           onLongPress: () => _delete(t),
                           leading: CircleAvatar(
-                            child: Icon(running
-                                ? Icons.fiber_manual_record
-                                : t.wpPostId != null
-                                    ? Icons.cloud_done_outlined
-                                    : Icons.terrain),
+                            child: t.activity.isNotEmpty && !running
+                                ? Text(activityLabel(t.activity).split(' ').first)
+                                : Icon(running
+                                    ? Icons.fiber_manual_record
+                                    : t.wpPostId != null
+                                        ? Icons.cloud_done_outlined
+                                        : Icons.terrain),
                           ),
                           title: Text(t.displayTitle),
                           subtitle: Text([
                             fmtDate(t.created),
                             fmtDistance(st.distance),
-                            '↑ ${st.ascent.round()} m',
+                            if (t.hasTrack) '↑ ${st.ascent.round()} m' else fmtHours(st.duration),
                             if (t.photos.isNotEmpty) '${t.photos.length} Fotos',
                             if (running) 'läuft'
                             else if (!t.finished) 'nicht beendet'
