@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 import 'models.dart';
+import 'home_widget_sync.dart';
 import 'storage.dart';
 
 /// Zeichnet die Route auf – läuft als Vordergrund-Dienst weiter,
@@ -65,6 +66,7 @@ class Tracker extends ChangeNotifier {
     _segmentBreak = t.points.isNotEmpty;
     lastError = null;
     await _sub?.cancel();
+    TourWidget.update(recording: true, tour: t);
     _sub = Geolocator.getPositionStream(locationSettings: _settings).listen(
       _onPosition,
       onError: (Object e) {
@@ -107,6 +109,7 @@ class Tracker extends ChangeNotifier {
     if (++_unsaved >= 10) {
       _unsaved = 0;
       TourStore.instance.save(t);
+      TourWidget.update(recording: true, tour: t);
     }
     notifyListeners();
   }
@@ -115,11 +118,13 @@ class Tracker extends ChangeNotifier {
     paused = true;
     _segmentBreak = true;
     if (tour != null) TourStore.instance.save(tour!);
+    TourWidget.update(recording: true, paused: true, tour: tour);
     notifyListeners();
   }
 
   void resume() {
     paused = false;
+    TourWidget.update(recording: true, tour: tour);
     notifyListeners();
   }
 
@@ -129,6 +134,7 @@ class Tracker extends ChangeNotifier {
     recording = false;
     paused = false;
     if (tour != null) await TourStore.instance.save(tour!);
+    TourWidget.update(recording: false);
     notifyListeners();
   }
 

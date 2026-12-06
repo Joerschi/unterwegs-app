@@ -1,6 +1,14 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
+import 'package:flutter/material.dart';
+import 'package:home_widget/home_widget.dart';
+
+import '../home_widget_sync.dart';
+import '../models.dart';
+import '../storage.dart';
+import '../tracker.dart';
 import '../version.dart';
+import 'tracking.dart';
 import 'diary_list.dart';
 import 'home.dart';
 
@@ -17,9 +25,37 @@ class _RootScreenState extends State<RootScreen> {
   final _diaryKey = GlobalKey();
   final _toursKey = GlobalKey();
 
+  StreamSubscription<Uri?>? _widgetSub;
+
+  /// Tipp auf das Startbildschirm-Widget
+  Future<void> _fromWidget(Uri? uri) async {
+    if (uri == null || !mounted) return;
+    final tracker = Tracker.instance;
+    setState(() => _tab = 1);
+    if (tracker.recording && tracker.tour != null) {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrackingScreen(tour: tracker.tour!)));
+      return;
+    }
+    if (uri.host != 'start') return;
+    final t = Tour.create();
+    await TourStore.instance.save(t);
+    if (!mounted) return;
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => TrackingScreen(tour: t, autoStart: true)));
+  }
+
+  @override
+  void dispose() {
+    _widgetSub?.cancel();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    _widgetSub = HomeWidget.widgetClicked.listen(_fromWidget);
+    HomeWidget.initiallyLaunchedFromHomeWidget().then(_fromWidget);
+    TourWidget.update(recording: Tracker.instance.recording, tour: Tracker.instance.tour);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final rel = await AppVersion.checkForUpdate();
       if (rel != null && mounted) AppVersion.showUpdateDialog(context, rel);

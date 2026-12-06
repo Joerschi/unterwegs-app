@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.0
+- Startbildschirm-Widget „Unterwegs“: Tour mit einem Tipp starten, zeigt während der Aufzeichnung Distanz und Höhenmeter
+
 ## 1.5.0
 - Neue Auswahl „Art“ pro Tour: Wandern, Motorrad oder Urlaub (für die Karte auf der Startseite)
 - Plugin 1.4: veröffentlichte Touren erscheinen automatisch in der Karte auf der Startseite

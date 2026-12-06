@@ -73,3 +73,27 @@ done
 
 echo "--- AndroidManifest ---"; cat "$M"
 echo "--- minSdk ---"; grep -n -i "minsdk" android/app/build.gradle* || true
+
+# --- Startbildschirm-Widget „Tour starten“ ---
+W=tool/android_widget
+RES=android/app/src/main/res
+cp -r $W/res/* $RES/
+KT=$(dirname "$(find android/app/src/main -name 'MainActivity.kt' | head -1)")
+cp $W/kotlin/TourWidgetProvider.kt "$KT/"
+python3 - "$M" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+if "TourWidgetProvider" not in s:
+    rec = """
+        <receiver android:name=".TourWidgetProvider" android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/tour_widget_info"/>
+        </receiver>
+    </application>"""
+    s = s.replace("</application>", rec, 1)
+    open(p, "w", encoding="utf-8").write(s)
+PY
+echo "Widget eingerichtet"
