@@ -2,6 +2,7 @@ import re
 exec(open('gen.py').read().split('stickers = {')[0])  # Farben, svg(), Augen etc.
 
 GL="#16171A"; GL2="#2A2C31"
+from hands import hand
 def visor_defs():
     return '''<defs><linearGradient id="vz" x1="0" y1="0" x2="1" y2="0.4">
 <stop offset="0" stop-color="#FFE45C"/><stop offset="0.45" stop-color="#FD7906"/><stop offset="1" stop-color="#D81B60"/></linearGradient></defs>'''
@@ -38,7 +39,12 @@ def rider(eyes, brows, extra="", hand="", tilt=0, speed=False, visor_down=False)
 <path d="M120 112 q8 18 16 0" fill="{SKIN2}"/>
 {brows}{eyes}</g>'''
     if visor_down:
-        face = f'<path d="M80 100 C84 88 100 84 128 84 C156 84 172 88 176 100 L172 134 C160 140 96 140 84 134 Z" fill="url(#vz)"/><path d="M94 96 C110 90 132 90 150 94" stroke="{WH}" stroke-width="5" opacity="0.7" fill="none" stroke-linecap="round"/>'
+        face = f'''<defs><linearGradient id="dv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B3A55"/><stop offset="0.6" stop-color="#0B0C10"/><stop offset="1" stop-color="#3A1A0C"/></linearGradient></defs>
+<path d="M70 96 C74 74 98 62 128 62 C158 62 182 74 186 96 L180 136 C164 144 92 144 76 136 Z" fill="url(#dv)"/>
+<path d="M86 80 C104 70 136 68 160 76" stroke="{WH}" stroke-width="5" opacity="0.55" fill="none" stroke-linecap="round"/>
+<circle cx="90" cy="110" r="7" fill="none" stroke="{OR}" stroke-width="2.5"/><text x="87" y="114" font-family="DejaVu Sans, Arial" font-weight="bold" font-size="9" fill="{OR}">5</text>
+<text x="100" y="116" font-family="DejaVu Sans, Arial" font-weight="bold" font-size="17" fill="{OR}" textLength="74" lengthAdjust="spacingAndGlyphs">51_BRANDY</text>
+<path d="M150 124 l18 -4" stroke="{OR}" stroke-width="2" opacity="0.6"/>'''
     helmet = f'''{visor_defs()}<defs>{face_open}</defs>
 <ellipse cx="128" cy="112" rx="72" ry="76" fill="{INK}"/>
 <path d="M58 118 C58 70 92 38 128 38 C164 38 198 70 198 118" fill="#1C1D21"/>
@@ -72,15 +78,18 @@ ZZZ2 = f'<g font-family="DejaVu Sans, Arial" font-weight="bold" fill="{WH}"><tex
 RAIN = f'<path d="M168 40 a13 13 0 0 1 24 -6 a11 11 0 0 1 18 10 a10 10 0 0 1 -4 19 h-36 a11 11 0 0 1 -2 -23 Z" fill="#C9CED6"/><path d="M176 70 l-5 12 M190 70 l-5 12 M204 70 l-5 12" stroke="#8FD0FF" stroke-width="4" stroke-linecap="round"/>'
 DROP = f'<path d="M160 120 q-6 10 0 14 q6 -4 0 -14 Z" fill="#8FD0FF"/>'
 
+def glove(kind, x, y, rot):
+    return hand(kind, x, y, rot, 0.95)
+
 new = {
-  "mood_mega": svg(rider(eyes_happy(), brows_up(), "", glove("fist",206,186,18) + glove("fist",50,186,-18), tilt=-4, speed=False) + SPARK2, OR2),
-  "mood_zwinker": svg(rider(eyes_wink(), brows_w(), "", glove("ok",206,184,14), tilt=-6, speed=True), OR),
-  "mood_passt": svg(rider(eyes_open(), brows_n(), "", glove("thumb",204,186,10), tilt=-3), "#FF8A3D"),
+  "mood_mega": svg(rider(eyes_happy(), brows_up(), "", glove("fist",208,170,16) + glove("fist",48,170,-16), tilt=-4, speed=False) + SPARK2, OR2),
+  "mood_zwinker": svg(rider(eyes_wink(), brows_w(), "", glove("ok",206,172,12), tilt=-6, speed=True), OR),
+  "mood_passt": svg(rider(eyes_open(), brows_n(), "", hand("thumb",196,180,6,0.85), tilt=-3), "#FF8A3D"),
   "mood_muede": svg(rider(eyes_tired(), brows_n(), "", "", tilt=8) + ZZZ2, "#8E8F9A"),
   "mood_mies": svg(rider(eyes_sad(), brows_sad(), DROP, "", tilt=0) + RAIN, "#54595F"),
-  "peace": svg(rider(eyes_wink(), brows_w(), "", glove("peace",202,184,12), tilt=-6, speed=True), OR),
-  "ok": svg(rider("", "", "", glove("ok",56,186,-14) + glove("ok",200,186,14), tilt=0, visor_down=True), OR2),
-  "helm51": svg(rider("", "", "", glove("wave",206,180,16), tilt=-8, speed=True, visor_down=True), OR),
+  "peace": svg(rider(eyes_wink(), brows_w(), "", glove("peace",204,172,12), tilt=-6, speed=True), OR),
+  "ok": svg(rider("", "", "", hand("ok",44,182,-8,0.8).replace('scale(0.8)','scale(-0.8 0.8)') + hand("ok",212,182,8,0.8), tilt=0, visor_down=True), "#F0EEE8"),
+  "helm51": svg(rider("", "", "", hand("wave",216,184,16,0.8), tilt=-8, speed=True, visor_down=True), OR),
 }
 import os
 OUT="/home/claude/unterwegs-app/assets/stickers"
