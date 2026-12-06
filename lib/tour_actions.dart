@@ -17,7 +17,12 @@ Future<bool> deleteTour(BuildContext context, Tour t) async {
         title: const Text('Tour löschen?'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('„${t.displayTitle}“ und ihre Fotos werden vom Handy gelöscht.'),
-          if (t.wpPostId != null)
+          if (t.wpPostId != null && t.wpExisting)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('Dein eigener Beitrag auf der Webseite bleibt unverändert.'),
+            ),
+          if (t.wpPostId != null && !t.wpExisting)
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: alsoWeb,

@@ -10,10 +10,10 @@ import '../storage.dart';
 import '../tracker.dart';
 import '../version.dart';
 import 'tracking.dart';
-import 'diary_list.dart';
-import 'home.dart';
+import 'stats.dart';
+import 'timeline.dart';
 
-/// Startbildschirm mit Tagebuch und Touren.
+/// Startbildschirm: Zeitleiste (Tagebuch + Touren) und Statistik.
 class RootScreen extends StatefulWidget {
   const RootScreen({super.key});
 
@@ -23,8 +23,6 @@ class RootScreen extends StatefulWidget {
 
 class _RootScreenState extends State<RootScreen> {
   int _tab = 0;
-  final _diaryKey = GlobalKey();
-  final _toursKey = GlobalKey();
 
   StreamSubscription<Uri?>? _widgetSub;
 
@@ -32,7 +30,7 @@ class _RootScreenState extends State<RootScreen> {
   Future<void> _fromWidget(Uri? uri) async {
     if (uri == null || !mounted) return;
     final tracker = Tracker.instance;
-    setState(() => _tab = 1);
+    setState(() => _tab = 0);
     if (tracker.recording && tracker.tour != null) {
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrackingScreen(tour: tracker.tour!)));
       return;
@@ -96,8 +94,8 @@ class _RootScreenState extends State<RootScreen> {
         index: _tab,
         children: [
           // Neu aufbauen beim Wechsel, damit neue Touren/Einträge erscheinen
-          if (_tab == 0) DiaryListScreen(key: _diaryKey) else const SizedBox(),
-          if (_tab == 1) HomeScreen(key: _toursKey) else const SizedBox(),
+          if (_tab == 0) const TimelineScreen() else const SizedBox(),
+          if (_tab == 1) const StatsScreen() else const SizedBox(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -105,7 +103,7 @@ class _RootScreenState extends State<RootScreen> {
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Tagebuch'),
-          NavigationDestination(icon: Icon(Icons.terrain_outlined), selectedIcon: Icon(Icons.terrain), label: 'Touren'),
+          NavigationDestination(icon: Icon(Icons.insights_outlined), selectedIcon: Icon(Icons.insights), label: 'Statistik'),
         ],
       ),
     );

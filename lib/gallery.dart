@@ -12,9 +12,9 @@ class Gallery {
   }
 
   /// Alle Fotos eines Tages, ältestes zuerst.
-  static Future<List<pm.AssetEntity>> photosOfDay(DateTime day) async {
-    final start = DateTime(day.year, day.month, day.day);
-    final end = start.add(const Duration(days: 1)).subtract(const Duration(milliseconds: 1));
+  static Future<List<pm.AssetEntity>> photosOfDay(DateTime day, {DateTime? from, DateTime? to}) async {
+    final start = from ?? DateTime(day.year, day.month, day.day);
+    final end = to ?? DateTime(day.year, day.month, day.day).add(const Duration(days: 1)).subtract(const Duration(milliseconds: 1));
     final filter = pm.FilterOptionGroup(
       createTimeCond: pm.DateTimeCond(min: start, max: end),
       orders: [pm.OrderOption(type: pm.OrderOptionType.createDate, asc: true)],
@@ -100,10 +100,14 @@ class PhotoThumb extends StatelessWidget {
 class DayPhotoPicker extends StatefulWidget {
   final DateTime day;
   final Set<String> alreadySelected;
-  const DayPhotoPicker({super.key, required this.day, this.alreadySelected = const {}});
+
+  /// Optional: nur Fotos in diesem Zeitraum (z. B. während der Tour)
+  final DateTime? from;
+  final DateTime? to;
+  const DayPhotoPicker({super.key, required this.day, this.alreadySelected = const {}, this.from, this.to});
 
   static Future<List<pm.AssetEntity>?> show(BuildContext context, DateTime day,
-      {Set<String> already = const {}}) async {
+      {Set<String> already = const {}, DateTime? from, DateTime? to}) async {
     if (!await Gallery.ensureAccess()) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -114,7 +118,7 @@ class DayPhotoPicker extends StatefulWidget {
     }
     if (!context.mounted) return null;
     return Navigator.of(context).push<List<pm.AssetEntity>>(MaterialPageRoute(
-        builder: (_) => DayPhotoPicker(day: day, alreadySelected: already)));
+        builder: (_) => DayPhotoPicker(day: day, alreadySelected: already, from: from, to: to)));
   }
 
   @override
@@ -123,6 +127,7 @@ class DayPhotoPicker extends StatefulWidget {
 
 class _DayPhotoPickerState extends State<DayPhotoPicker> {
   late DateTime _day = widget.day;
+  late bool _onlyTour = widget.from != null && widget.to != null;
   List<pm.AssetEntity> _assets = [];
   final Map<String, pm.AssetEntity> _selected = {};
   bool _loading = true;
@@ -135,7 +140,9 @@ class _DayPhotoPickerState extends State<DayPhotoPicker> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
-    final a = await Gallery.photosOfDay(_day);
+    final a = _onlyTour
+        ? await Gallery.photosOfDay(_day, from: widget.from, to: widget.to)
+        : await Gallery.photosOfDay(_day);
     if (!mounted) return;
     setState(() {
       _assets = a;
@@ -145,8 +152,11 @@ class _DayPhotoPickerState extends State<DayPhotoPicker> {
 
   void _shift(int days) {
     _day = _day.add(Duration(days: days));
+    _onlyTour = false;
     _load();
   }
+
+  String _hm(DateTime d) => '${d.hour}:${d.minute.toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
@@ -166,10 +176,36 @@ class _DayPhotoPickerState extends State<DayPhotoPicker> {
               icon: const Icon(Icons.check),
               label: Text('${_selected.length} übernehmen'),
             ),
-      body: _loading
+      body: Column(children: [
+        if (widget.from != null && widget.to != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: Wrap(spacing: 8, children: [
+              ChoiceChip(
+                label: Text('Während der Tour (${_hm(widget.from!)}–${_hm(widget.to!)})'),
+                selected: _onlyTour,
+                onSelected: (_) {
+                  setState(() {
+                    _onlyTour = true;
+                    _day = widget.day;
+                  });
+                  _load();
+                },
+              ),
+              ChoiceChip(
+                label: const Text('Ganzer Tag'),
+                selected: !_onlyTour,
+                onSelected: (_) {
+                  setState(() => _onlyTour = false);
+                  _load();
+                },
+              ),
+            ]),
+          ),
+        Expanded(child: _loading
           ? const Center(child: CircularProgressIndicator())
           : _assets.isEmpty
-              ? const Center(child: Text('Keine Fotos an diesem Tag.'))
+              ? Center(child: Text(_onlyTour ? 'Keine Fotos während der Tour.\nTipp: „Ganzer Tag“ wählen.' : 'Keine Fotos an diesem Tag.', textAlign: TextAlign.center))
               : GridView.builder(
                   padding: const EdgeInsets.all(4),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -202,7 +238,8 @@ class _DayPhotoPickerState extends State<DayPhotoPicker> {
                       ]),
                     );
                   },
-                ),
+                )),
+      ]),
     );
   }
 }

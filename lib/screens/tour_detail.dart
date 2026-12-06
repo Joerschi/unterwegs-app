@@ -16,6 +16,7 @@ import '../storage.dart';
 import '../widgets/elevation_chart.dart';
 import '../widgets/tour_map.dart';
 import '../wordpress.dart';
+import 'post_picker.dart';
 import 'share_card.dart';
 import '../tour_actions.dart';
 
@@ -74,8 +75,15 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
   Future<void> _addPhoto(bool gallery) async {
     try {
       if (gallery) {
-        final day = t.points.isNotEmpty ? t.points.first.time : t.created;
-        final assets = await DayPhotoPicker.show(context, day);
+        final st = t.stats;
+        final day = st.start ?? t.created;
+        final assets = await DayPhotoPicker.show(
+          context,
+          day,
+          already: const {},
+          from: st.start?.subtract(const Duration(minutes: 15)),
+          to: st.end?.add(const Duration(minutes: 15)),
+        );
         if (assets == null || assets.isEmpty) return;
         final n = await addGalleryPhotos(t, assets);
         if (mounted) {
@@ -168,6 +176,23 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
       ),
     );
     final client = WpClient(s);
+    if (t.wpExisting && t.wpPostId != null) {
+      // eigener Beitrag: nur die Strecke ergänzen, Inhalt bleibt
+      try {
+        status.value = 'Strecke wird zum Beitrag hinzugefügt …';
+        await client.attachTrack(t, t.wpPostId!);
+        await TourStore.instance.save(t);
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        setState(() {});
+        _snack('Strecke ergänzt – die Tour erscheint auf der Karte der Startseite ✓');
+      } catch (e) {
+        if (!mounted) return;
+        Navigator.of(context).pop();
+        _snack('Fehler: $e');
+      }
+      return;
+    }
     try {
       final (id, link) =
           await client.publishTour(t, publish: _publish, steps: _steps, onStatus: (v) => status.value = v);
@@ -339,6 +364,17 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
               _linkHealth();
             } else if (v == 'gpx') {
               _addGpx();
+            } else if (v == 'link') {
+              final p = await PostPicker.show(context, t.stats.start ?? t.created, hint: t.displayTitle);
+              if (p == null || !mounted) return;
+              setState(() {
+                t.wpPostId = p.id;
+                t.wpLink = p.link;
+                t.wpStatus = p.status;
+                t.wpExisting = true;
+              });
+              await TourStore.instance.save(t);
+              _snack('Verknüpft mit „${p.title}“ – tippe auf „Strecke im Beitrag aktualisieren“.');
             } else if (v == 'delete') {
               if (await deleteTour(context, t) && mounted) Navigator.of(context).pop();
             }
@@ -346,6 +382,9 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'health', child: Text('Samsung-Health-Training übernehmen')),
             PopupMenuItem(value: 'gpx', child: Text(t.hasTrack ? 'Strecke durch GPX ersetzen' : 'GPX-Datei hinzufügen')),
+            PopupMenuItem(
+                value: 'link',
+                child: Text(t.wpExisting ? 'Anderen Beitrag verknüpfen' : 'Mit bestehendem Beitrag verknüpfen')),
             const PopupMenuItem(value: 'delete', child: Text('Tour löschen')),
           ],
         ),
@@ -586,6 +625,28 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                     ),
                   ),
                 const SizedBox(height: 20),
+                if (t.wpExisting)
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.link),
+                      title: const Text('Mit deinem eigenen Beitrag verknüpft'),
+                      subtitle: const Text('Text und Gestaltung bleiben, die App ergänzt nur die Strecke für die Karte.'),
+                      trailing: IconButton(
+                        tooltip: 'Verknüpfung lösen',
+                        icon: const Icon(Icons.link_off),
+                        onPressed: () {
+                          setState(() {
+                            t.wpExisting = false;
+                            t.wpPostId = null;
+                            t.wpLink = null;
+                            t.wpStatus = '';
+                          });
+                          TourStore.instance.save(t);
+                        },
+                      ),
+                    ),
+                  ),
+                if (!t.wpExisting)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Direkt veröffentlichen'),
@@ -599,9 +660,11 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                   child: FilledButton.icon(
                     onPressed: _upload,
                     icon: const Icon(Icons.cloud_upload_outlined),
-                    label: Text(t.wpPostId == null
-                        ? 'Auf die Webseite hochladen'
-                        : 'Beitrag aktualisieren'),
+                    label: Text(t.wpExisting
+                        ? 'Strecke im Beitrag aktualisieren'
+                        : t.wpPostId == null
+                            ? 'Auf die Webseite hochladen'
+                            : 'Beitrag aktualisieren'),
                   ),
                 ),
                 if (t.wpLink != null) ...[

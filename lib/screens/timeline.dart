@@ -1,0 +1,512 @@
+import 'package:flutter/material.dart';
+
+import '../diary.dart';
+import '../format.dart';
+import '../gallery.dart';
+import '../models.dart';
+import '../storage.dart';
+import '../theme.dart';
+import '../tour_actions.dart';
+import '../tracker.dart';
+import '../wordpress.dart';
+import 'diary_entry.dart';
+import 'import_workouts.dart';
+import 'mass_import.dart';
+import 'settings.dart';
+import 'tour_detail.dart';
+import 'tracking.dart';
+
+/// Ein Tag in der Zeitleiste: Tagebuch-Eintrag + Touren
+class _Day {
+  final String key;
+  DiaryEntry entry;
+  final List<Tour> tours = [];
+  _Day(this.key, this.entry);
+  DateTime get date => DateTime.parse(key);
+}
+
+enum _Filter { all, hike, moto, trip, entries, shared, private }
+
+const _filterLabels = {
+  _Filter.all: 'Alle',
+  _Filter.hike: '🥾 Wandern',
+  _Filter.moto: '🏍️ Motorrad',
+  _Filter.trip: '🌴 Urlaub',
+  _Filter.entries: '📝 Einträge',
+  _Filter.shared: '🌐 Auf der Webseite',
+  _Filter.private: '🔒 Privat',
+};
+
+/// Tagebuch und Touren in einer Zeitleiste.
+class TimelineScreen extends StatefulWidget {
+  const TimelineScreen({super.key});
+
+  @override
+  State<TimelineScreen> createState() => _TimelineScreenState();
+}
+
+class _TimelineScreenState extends State<TimelineScreen> {
+  List<_Day> _days = [];
+  bool _loading = true;
+  _Filter _filter = _Filter.all;
+  String _query = '';
+  bool _searching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+    Tracker.instance.addListener(_trackerChanged);
+  }
+
+  @override
+  void dispose() {
+    Tracker.instance.removeListener(_trackerChanged);
+    super.dispose();
+  }
+
+  void _trackerChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _reload() async {
+    final entries = await DiaryStore.instance.loadAll();
+    final tours = await TourStore.instance.loadAll();
+    final map = <String, _Day>{};
+    for (final e in entries) {
+      map[e.day] = _Day(e.day, e);
+    }
+    for (final t in tours) {
+      final k = DiaryEntry.keyFor(t.stats.start ?? t.created);
+      map.putIfAbsent(k, () => _Day(k, DiaryEntry(day: k))).tours.add(t);
+    }
+    final days = map.values.toList()..sort((a, b) => b.key.compareTo(a.key));
+    for (final d in days) {
+      d.tours.sort((a, b) => (a.stats.start ?? a.created).compareTo(b.stats.start ?? b.created));
+    }
+    if (!mounted) return;
+    setState(() {
+      _days = days;
+      _loading = false;
+    });
+  }
+
+  /// Stand auf der Webseite abfragen (veröffentlicht / Entwurf / gelöscht)
+  Future<void> _syncStatus() async {
+    final s = await WpSettings.load();
+    if (!s.complete) return;
+    final tours = _days.expand((d) => d.tours).where((t) => t.wpPostId != null).toList();
+    if (tours.isEmpty) return;
+    try {
+      final st = await WpClient(s).statuses(tours.map((t) => t.wpPostId!).toList());
+      for (final t in tours) {
+        final v = st[t.wpPostId];
+        if (v == null || v == 'trash') {
+          // Beitrag gibt es nicht mehr
+          t.wpPostId = null;
+          t.wpLink = null;
+          t.wpStatus = '';
+          t.wpExisting = false;
+        } else {
+          t.wpStatus = v;
+        }
+        await TourStore.instance.save(t);
+      }
+      if (mounted) setState(() {});
+    } catch (_) {}
+  }
+
+  Future<void> _refresh() async {
+    await _reload();
+    await _syncStatus();
+  }
+
+  List<_Day> get _visible {
+    final q = _query.toLowerCase().trim();
+    final out = <_Day>[];
+    for (final d in _days) {
+      final tours = d.tours.where((t) {
+        switch (_filter) {
+          case _Filter.hike:
+            return t.mapType == 'hike';
+          case _Filter.moto:
+            return t.mapType == 'moto';
+          case _Filter.trip:
+            return t.mapType == 'trip';
+          case _Filter.shared:
+            return t.isShared;
+          case _Filter.private:
+            return !t.isShared;
+          default:
+            return true;
+        }
+      }).toList();
+      final hasEntry = !d.entry.isEmpty;
+      bool keep;
+      switch (_filter) {
+        case _Filter.all:
+          keep = hasEntry || tours.isNotEmpty;
+          break;
+        case _Filter.entries:
+          keep = hasEntry;
+          break;
+        case _Filter.private:
+          keep = hasEntry || tours.isNotEmpty;
+          break;
+        default:
+          keep = tours.isNotEmpty;
+      }
+      if (!keep) continue;
+      if (q.isNotEmpty) {
+        final hit = d.entry.text.toLowerCase().contains(q) ||
+            tours.any((t) => t.displayTitle.toLowerCase().contains(q) || t.text.toLowerCase().contains(q));
+        if (!hit) continue;
+      }
+      final v = _Day(d.key, d.entry);
+      v.tours.addAll(_filter == _Filter.entries ? d.tours : tours);
+      out.add(v);
+    }
+    return out;
+  }
+
+  Future<void> _openDay(DateTime day) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => DiaryEntryScreen(day: day)));
+    _reload();
+  }
+
+  Future<void> _openTour(Tour t) async {
+    final tracker = Tracker.instance;
+    final tour = tracker.tour?.id == t.id ? tracker.tour! : t;
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => tour.finished ? TourDetailScreen(tour: tour) : TrackingScreen(tour: tour),
+    ));
+    _reload();
+  }
+
+  Future<void> _pickDay() async {
+    final d = await showDatePicker(
+      context: context,
+      initialDate: DateTime.now(),
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+      helpText: 'Tag wählen',
+    );
+    if (d != null) _openDay(d);
+  }
+
+  Future<void> _add() async {
+    final tracker = Tracker.instance;
+    if (tracker.recording && tracker.tour != null) return _openTour(tracker.tour!);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.edit_note),
+            title: const Text('Heute ins Tagebuch schreiben'),
+            onTap: () => Navigator.pop(c, 'entry'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.play_circle_outline),
+            title: const Text('Tour aufzeichnen'),
+            subtitle: const Text('GPS-Strecke mit der App aufnehmen'),
+            onTap: () => Navigator.pop(c, 'record'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.favorite_outline),
+            title: const Text('Training aus Samsung Health'),
+            onTap: () => Navigator.pop(c, 'health'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.route_outlined),
+            title: const Text('GPX-Dateien importieren'),
+            subtitle: const Text('Relive, Komoot, Strava … auch viele auf einmal'),
+            onTap: () => Navigator.pop(c, 'gpx'),
+          ),
+        ]),
+      ),
+    );
+    if (!mounted || choice == null) return;
+    switch (choice) {
+      case 'entry':
+        await _openDay(DateTime.now());
+        return;
+      case 'health':
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ImportWorkoutsScreen()));
+        break;
+      case 'gpx':
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MassImportScreen()));
+        break;
+      case 'record':
+        final t = Tour.create();
+        await TourStore.instance.save(t);
+        if (!mounted) return;
+        await Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => TrackingScreen(tour: t, autoStart: true)));
+        break;
+    }
+    _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = _visible;
+    final recording = Tracker.instance.recording;
+    return Scaffold(
+      appBar: AppBar(
+        title: _searching
+            ? TextField(
+                autofocus: true,
+                style: const TextStyle(color: Colors.white),
+                decoration: const InputDecoration(
+                    hintText: 'Suchen', hintStyle: TextStyle(color: Colors.white54), border: InputBorder.none),
+                onChanged: (v) => setState(() => _query = v),
+              )
+            : const Text('TAGEBUCH'),
+        actions: [
+          IconButton(
+            icon: Icon(_searching ? Icons.close : Icons.search),
+            onPressed: () => setState(() {
+              _searching = !_searching;
+              _query = '';
+            }),
+          ),
+          IconButton(tooltip: 'Tag wählen', icon: const Icon(Icons.calendar_month_outlined), onPressed: _pickDay),
+          IconButton(
+            tooltip: 'Einstellungen',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+          ),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(52),
+          child: SizedBox(
+            height: 52,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              children: [
+                for (final f in _Filter.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(_filterLabels[f]!),
+                      selected: _filter == f,
+                      showCheckmark: false,
+                      selectedColor: Brand.orange,
+                      labelStyle: TextStyle(
+                          color: _filter == f ? Colors.white : null, fontWeight: FontWeight.w600, fontSize: 13),
+                      onSelected: (_) => setState(() => _filter = f),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _add,
+        icon: Icon(recording ? Icons.directions_walk : Icons.add),
+        label: Text(recording ? 'Laufende Tour' : 'Neu'),
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _refresh,
+              child: list.isEmpty
+                  ? ListView(children: [
+                      const SizedBox(height: 120),
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(32),
+                          child: Text(
+                            _days.isEmpty
+                                ? 'Noch nichts hier.\nTippe auf „Neu“, um zu schreiben oder eine Tour anzulegen.'
+                                : 'Nichts gefunden für diesen Filter.',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                    ])
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+                      itemCount: list.length,
+                      itemBuilder: (context, i) {
+                        final d = list[i];
+                        final showMonth = i == 0 || list[i - 1].key.substring(0, 7) != d.key.substring(0, 7);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (showMonth)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
+                                child: Text(
+                                  fmtLongDate(d.date).split(', ').last.split(' ').skip(1).join(' ').toUpperCase(),
+                                  style: Brand.kicker(size: 13),
+                                ),
+                              ),
+                            _DayCard(
+                              day: d,
+                              onOpen: () => _openDay(d.date),
+                              onTour: _openTour,
+                              onDeleteTour: (t) async {
+                                if (await deleteTour(context, t)) _reload();
+                              },
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+            ),
+    );
+  }
+}
+
+class _DayCard extends StatelessWidget {
+  final _Day day;
+  final VoidCallback onOpen;
+  final void Function(Tour) onTour;
+  final void Function(Tour) onDeleteTour;
+  const _DayCard({required this.day, required this.onOpen, required this.onTour, required this.onDeleteTour});
+
+  @override
+  Widget build(BuildContext context) {
+    final e = day.entry;
+    final tt = Theme.of(context).textTheme;
+    final photo = e.photos.isNotEmpty ? e.photos.first : null;
+    final tourPhoto = photo == null
+        ? day.tours.expand((t) => t.photos).cast<TourPhoto?>().firstWhere((_) => true, orElse: () => null)
+        : null;
+    final hasPhoto = photo != null || tourPhoto != null;
+    final preview = e.text.trim().isNotEmpty ? e.text.trim().split('\n').first : '';
+
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.only(bottom: 10),
+      child: InkWell(
+        onTap: onOpen,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (hasPhoto)
+            SizedBox(
+              height: 150,
+              width: double.infinity,
+              child: Stack(fit: StackFit.expand, children: [
+                PhotoThumb(assetId: photo?.assetId, path: photo?.path ?? tourPhoto?.path, size: 600),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Color(0xAA0F1012)],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 12,
+                  bottom: 10,
+                  right: 60,
+                  child: Text(fmtLongDate(day.date),
+                      style: Brand.headline(18, color: Colors.white).copyWith(letterSpacing: 0.3)),
+                ),
+                if (e.mood.isNotEmpty) Positioned(right: 10, bottom: 8, child: Sticker(e.mood, size: 44)),
+              ]),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (!hasPhoto)
+                Row(children: [
+                  Expanded(child: Text(fmtLongDate(day.date), style: tt.titleSmall)),
+                  if (e.mood.isNotEmpty) Sticker(e.mood, size: 34),
+                ]),
+              if (preview.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(preview, maxLines: 2, overflow: TextOverflow.ellipsis),
+                ),
+              if (e.steps != null || e.photos.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    [
+                      if (e.photos.isNotEmpty) '📷 ${e.photos.length}',
+                      if (e.steps != null) '👣 ${e.steps}',
+                    ].join('   '),
+                    style: tt.bodySmall,
+                  ),
+                ),
+            ]),
+          ),
+          for (final t in day.tours) _TourRow(tour: t, onTap: () => onTour(t), onLong: () => onDeleteTour(t)),
+          const SizedBox(height: 6),
+        ]),
+      ),
+    );
+  }
+}
+
+class _TourRow extends StatelessWidget {
+  final Tour tour;
+  final VoidCallback onTap;
+  final VoidCallback onLong;
+  const _TourRow({required this.tour, required this.onTap, required this.onLong});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = tour;
+    final st = t.stats;
+    final running = Tracker.instance.tour?.id == t.id && Tracker.instance.recording;
+    final type = t.mapType == 'moto' ? '🏍️' : t.mapType == 'trip' ? '🌴' : '🥾';
+    final (badge, badgeColor, badgeText) = running
+        ? ('●', Colors.red, 'läuft')
+        : t.wpExisting
+            ? ('🔗', Brand.orange, 'eigener Beitrag')
+            : t.wpStatus == 'publish'
+                ? ('🌐', Colors.green, 'online')
+                : t.isShared
+                    ? ('✏️', Colors.amber.shade800, 'Entwurf')
+                    : ('🔒', Colors.grey, 'privat');
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onLong,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(12, 2, 12, 2),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(10),
+          border: const Border(left: BorderSide(color: Brand.orange, width: 3)),
+        ),
+        child: Row(children: [
+          Text(type, style: const TextStyle(fontSize: 20)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(t.displayTitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text(
+                [
+                  if (st.distance > 0) fmtDistance(st.distance),
+                  if (t.hasTrack && st.ascent > 0) '↑ ${st.ascent.round()} m',
+                  if (st.moving.inMinutes > 0) fmtHours(st.moving),
+                  if (!t.finished && !running) 'nicht beendet',
+                ].join(' · '),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ]),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: badgeColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text('$badge $badgeText',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: badgeColor)),
+          ),
+        ]),
+      ),
+    );
+  }
+}

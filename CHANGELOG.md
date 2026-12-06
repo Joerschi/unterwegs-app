@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.0
+- Tagebuch und Touren in einer Zeitleiste: jeder Tag mit Eintrag, Fotos und Touren
+- Filter: Wandern, Motorrad, Urlaub, Einträge, Auf der Webseite, Privat
+- Jede Tour zeigt, ob sie online, Entwurf, mit eigenem Beitrag verknüpft oder privat ist (Status wird beim Herunterziehen aktualisiert)
+- Ein „Neu“-Knopf für alles: schreiben, aufzeichnen, Samsung Health, GPX
+- Neue Seite „Statistik“: Kilometer, Höhenmeter, Zeit, Schritte, Monatsbalken, Rekorde und alle Strecken auf einer Karte
+- Galerie in der Tour zeigt zuerst nur Fotos aus der Tourzeit (umschaltbar auf ganzen Tag)
+- GPX-Massenimport (z. B. 60 Relive-Dateien): Fortschritt, Duplikate erkennen, Art automatisch (Motorrad/Wandern), Höhen korrigieren
+- Abgleich mit der Webseite: bestehende Beiträge finden und verknüpfen – die App ergänzt nur die Strecke, Text und Gestaltung bleiben
+- Neue Beiträge alter Touren bekommen das Datum der Tour
+
 ## 1.9.1
 - GPX zu einer Tour hinzufügen übernimmt Distanz, Höhenmeter und Zeit der echten Strecke; Schritte werden aus der Kadenz der GPX-Datei berechnet (Samsung Health)
 

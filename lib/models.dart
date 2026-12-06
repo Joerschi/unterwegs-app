@@ -126,6 +126,13 @@ class Tour {
   int? wpPostId;
   String? wpLink;
 
+  /// 'publish' | 'draft' | '' – Stand auf der Webseite
+  String wpStatus;
+
+  /// true = mit einem eigenen (von Hand gestalteten) Beitrag verknüpft:
+  /// es wird nur die Strecke ergänzt, der Inhalt bleibt unangetastet.
+  bool wpExisting;
+
   Tour({
     required this.id,
     this.title = '',
@@ -150,6 +157,8 @@ class Tour {
     this.importSteps,
     this.wpPostId,
     this.wpLink,
+    this.wpStatus = '',
+    this.wpExisting = false,
   })  : points = points ?? [],
         photos = photos ?? [];
 
@@ -188,6 +197,8 @@ class Tour {
         'importSteps': importSteps,
         'wpPostId': wpPostId,
         'wpLink': wpLink,
+        'wpStatus': wpStatus,
+        'wpExisting': wpExisting,
       };
 
   factory Tour.fromJson(Map<String, dynamic> j) => Tour(
@@ -218,9 +229,22 @@ class Tour {
         importSteps: j['importSteps'] as int?,
         wpPostId: j['wpPostId'] as int?,
         wpLink: j['wpLink'] as String?,
+        wpStatus: (j['wpStatus'] as String?) ?? (j['wpPostId'] != null ? 'draft' : ''),
+        wpExisting: (j['wpExisting'] as bool?) ?? false,
       );
 
   bool get hasTrack => points.length >= 2;
+
+  bool get isShared => wpPostId != null;
+
+  /// Art automatisch aus der Geschwindigkeit: schnell = Motorrad
+  static String guessType(List<TrackPoint> pts) {
+    final st = TourStats.compute(pts);
+    final h = st.moving.inSeconds / 3600;
+    if (h <= 0) return 'hike';
+    final kmh = st.distance / 1000 / h;
+    return kmh > 14 ? 'moto' : 'hike';
+  }
 
   TourStats get stats {
     if (hasTrack || importStart == null || importEnd == null) {

@@ -17,6 +17,31 @@ class WpException implements Exception {
 
 /// Spricht über die WordPress-REST-API mit howeverto.me.
 /// Anmeldung per Anwendungspasswort (WP-Admin → Benutzer → Profil).
+class WpPost {
+  final int id;
+  final String title;
+  final String link;
+  final DateTime date;
+  final String status;
+  final bool hasTrack;
+  WpPost(this.id, this.title, this.link, this.date, this.status, this.hasTrack);
+
+  factory WpPost.fromJson(Map<String, dynamic> j) {
+    final t = j['title'];
+    final title = t is Map ? ((t['raw'] ?? t['rendered']) as String? ?? '') : '';
+    final meta = j['meta'];
+    final track = meta is Map ? (meta['unterwegs_track'] as String? ?? '') : '';
+    return WpPost(
+      j['id'] as int,
+      title.replaceAll(RegExp(r'<[^>]+>'), '').replaceAll('&#8211;', '–').replaceAll('&amp;', '&'),
+      (j['link'] as String?) ?? '',
+      DateTime.tryParse((j['date'] as String?) ?? '') ?? DateTime(2000),
+      (j['status'] as String?) ?? '',
+      track.length > 10,
+    );
+  }
+}
+
 class WpClient {
   final WpSettings s;
   WpClient(this.s);
@@ -123,6 +148,8 @@ class WpClient {
       'title': t.displayTitle,
       'content': _buildContent(t),
       'status': publish ? 'publish' : 'draft',
+      // neue Beiträge bekommen das Datum der Tour (wichtig bei alten Touren)
+      if (t.wpPostId == null) 'date': _wpDate(t.stats.start ?? t.created),
       if (categories.isNotEmpty) 'categories': categories,
       if (t.photos.isNotEmpty) 'featured_media': t.photos.first.wpId,
       'meta': {
@@ -159,7 +186,90 @@ class WpClient {
         .timeout(const Duration(minutes: 2));
     if (r.statusCode != 200 && r.statusCode != 201) _fail(r);
     final j = jsonDecode(r.body) as Map<String, dynamic>;
+    t.wpStatus = (j['status'] as String?) ?? (publish ? 'publish' : 'draft');
     return (j['id'] as int, (j['link'] as String?) ?? _base);
+  }
+
+  static String _wpDate(DateTime d) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${d.year}-${two(d.month)}-${two(d.day)}T${two(d.hour)}:${two(d.minute)}:00';
+  }
+
+  /// Ergänzt bei einem bestehenden (eigenen) Beitrag nur die Strecke und Tourdaten.
+  /// Text, Bilder und Gestaltung bleiben unverändert. Die Tour erscheint danach
+  /// auf der Karte der Startseite.
+  Future<void> attachTrack(Tour t, int postId) async {
+    final body = {
+      'meta': {
+        'unterwegs_track': jsonEncode(_simplify(t.points)),
+        'unterwegs_stats': jsonEncode({
+          ...t.stats.toJson(),
+          if (t.importSteps != null) 'steps': t.importSteps,
+        }),
+        'unterwegs_type': t.mapType,
+        if (t.difficulty.isNotEmpty) 'unterwegs_difficulty': t.difficulty,
+      },
+    };
+    final r = await http
+        .post(_u('/wp/v2/posts/$postId'), headers: {..._auth, 'Content-Type': 'application/json'}, body: jsonEncode(body))
+        .timeout(const Duration(minutes: 1));
+    if (r.statusCode != 200) _fail(r);
+    final j = jsonDecode(r.body) as Map<String, dynamic>;
+    t.wpPostId = postId;
+    t.wpLink = j['link'] as String?;
+    t.wpStatus = (j['status'] as String?) ?? 'publish';
+    t.wpExisting = true;
+  }
+
+  /// Beiträge rund um ein Datum (für den Abgleich beim Import)
+  Future<List<WpPost>> postsAround(DateTime day, {int days = 4}) async {
+    final a = day.subtract(Duration(days: days));
+    final b = day.add(Duration(days: days + 1));
+    return _posts({'after': _wpDate(a), 'before': _wpDate(b), 'per_page': '30'});
+  }
+
+  Future<List<WpPost>> searchPosts(String q) => _posts({'search': q, 'per_page': '20'});
+
+  Future<List<WpPost>> _posts(Map<String, String> q) async {
+    final r = await http
+        .get(
+          _u('/wp/v2/posts', {
+            ...q,
+            'status': 'publish,draft,future,private',
+            'context': 'edit',
+            '_fields': 'id,title,link,date,status,meta',
+          }),
+          headers: _auth,
+        )
+        .timeout(const Duration(seconds: 30));
+    if (r.statusCode != 200) _fail(r);
+    return (jsonDecode(r.body) as List).map((e) => WpPost.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  /// Aktueller Status (veröffentlicht / Entwurf) für mehrere Beiträge
+  Future<Map<int, String>> statuses(List<int> ids) async {
+    if (ids.isEmpty) return {};
+    final out = <int, String>{};
+    for (var i = 0; i < ids.length; i += 50) {
+      final chunk = ids.sublist(i, math.min(i + 50, ids.length));
+      final r = await http
+          .get(
+            _u('/wp/v2/posts', {
+              'include': chunk.join(','),
+              'per_page': '50',
+              'status': 'publish,draft,future,private,trash',
+              'context': 'edit',
+              '_fields': 'id,status',
+            }),
+            headers: _auth,
+          )
+          .timeout(const Duration(seconds: 30));
+      if (r.statusCode != 200) continue;
+      for (final e in jsonDecode(r.body) as List) {
+        out[(e as Map)['id'] as int] = e['status'] as String;
+      }
+    }
+    return out;
   }
 
   /// Beitrag in den Papierkorb legen
