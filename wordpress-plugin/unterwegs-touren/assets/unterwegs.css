@@ -1,0 +1,42 @@
+.unterwegs-tour { margin: 1.5em 0; }
+
+.unterwegs-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: .5em;
+  margin: 0 0 1em;
+  padding: 0;
+}
+.unterwegs-stats > div {
+  background: rgba(46, 107, 63, .08);
+  border-radius: 8px;
+  padding: .6em .8em;
+}
+.unterwegs-stats dt { font-size: .8em; opacity: .75; margin: 0; }
+.unterwegs-stats dd { font-size: 1.15em; font-weight: 600; margin: 0; }
+
+.unterwegs-map {
+  height: 420px;
+  border-radius: 10px;
+  overflow: hidden;
+  z-index: 0;
+}
+@media (max-width: 600px) { .unterwegs-map { height: 320px; } }
+
+.unterwegs-photo-icon img {
+  width: 40px; height: 40px; object-fit: cover;
+  border: 2px solid #fff; border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .4);
+}
+.unterwegs-popup img { width: 100%; height: auto; border-radius: 4px; display: block; }
+.unterwegs-popup div { margin-top: .4em; font-size: .9em; }
+
+.unterwegs-profile { margin: 1em 0 .5em; }
+.unterwegs-profile svg { width: 100%; height: auto; display: block; }
+.unterwegs-profile .area { fill: rgba(46, 107, 63, .18); }
+.unterwegs-profile .line { fill: none; stroke: #2e6b3f; stroke-width: 2; }
+.unterwegs-profile .axis { stroke: currentColor; opacity: .25; }
+.unterwegs-profile text { font-size: 12px; fill: currentColor; opacity: .7; }
+.unterwegs-profile figcaption { font-size: .85em; opacity: .7; text-align: center; }
+
+.unterwegs-gpx { font-size: .95em; }

@@ -1,0 +1,236 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../elevation.dart';
+import '../format.dart';
+import '../models.dart';
+import '../photos.dart';
+import '../storage.dart';
+import '../tracker.dart';
+import '../widgets/tour_map.dart';
+import 'tour_detail.dart';
+
+class TrackingScreen extends StatefulWidget {
+  final Tour tour;
+  final bool autoStart;
+  const TrackingScreen({super.key, required this.tour, this.autoStart = false});
+
+  @override
+  State<TrackingScreen> createState() => _TrackingScreenState();
+}
+
+class _TrackingScreenState extends State<TrackingScreen> {
+  final tracker = Tracker.instance;
+  Timer? _tick;
+  bool _follow = true;
+  bool _finishing = false;
+
+  bool get _isThisTour => tracker.tour?.id == widget.tour.id;
+  bool get _recording => _isThisTour && tracker.recording;
+
+  @override
+  void initState() {
+    super.initState();
+    tracker.addListener(_changed);
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _recording) setState(() {});
+    });
+    if (widget.autoStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+    }
+  }
+
+  @override
+  void dispose() {
+    tracker.removeListener(_changed);
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
+  void _snack(String msg) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+
+  Future<void> _start() async {
+    if (tracker.recording && !_isThisTour) {
+      _snack('Es läuft bereits eine andere Aufzeichnung.');
+      return;
+    }
+    final err = await tracker.start(widget.tour);
+    if (err != null && mounted) _snack(err);
+  }
+
+  Future<void> _photo() async {
+    try {
+      final p = await addPhoto(widget.tour);
+      if (p != null && mounted) {
+        _snack(p.lat != null ? 'Foto gespeichert 📍' : 'Foto gespeichert (ohne Standort)');
+        setState(() {});
+      }
+    } catch (e) {
+      if (mounted) _snack('Foto fehlgeschlagen: $e');
+    }
+  }
+
+  Future<void> _finish() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Tour beenden?'),
+        content: const Text('Die Aufzeichnung wird gestoppt. Danach kannst du den Beitrag schreiben.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Weiter wandern')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Beenden')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _finishing = true);
+    if (_isThisTour) await tracker.stop();
+    final t = widget.tour;
+    t.finished = true;
+    try {
+      await ElevationService.correct(t);
+    } catch (_) {
+      // offline oder ausserhalb der Schweiz: GPS-Höhen behalten
+    }
+    await TourStore.instance.save(t);
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => TourDetailScreen(tour: t)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.tour;
+    final st = t.stats;
+    final pos = _isThisTour ? tracker.lastPosition : null;
+    final elapsed = st.start == null
+        ? Duration.zero
+        : (_recording ? DateTime.now() : st.end!).difference(st.start!);
+    final cs = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(t.displayTitle),
+        actions: [
+          IconButton(
+            tooltip: _follow ? 'Karte frei bewegen' : 'Standort folgen',
+            icon: Icon(_follow ? Icons.my_location : Icons.location_searching),
+            onPressed: () => setState(() => _follow = !_follow),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: TourMap(
+              points: t.points,
+              photos: t.photos,
+              current: pos == null ? null : LatLng(pos.latitude, pos.longitude),
+              follow: _follow,
+            ),
+          ),
+          if (_isThisTour && tracker.lastError != null)
+            Container(
+              width: double.infinity,
+              color: cs.errorContainer,
+              padding: const EdgeInsets.all(8),
+              child: Text(tracker.lastError!, style: TextStyle(color: cs.onErrorContainer)),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+            child: Row(
+              children: [
+                _Stat('Zeit', fmtDuration(elapsed)),
+                _Stat('Distanz', fmtDistance(st.distance)),
+                _Stat('Aufstieg', '${st.ascent.round()} m'),
+                _Stat('Höhe', pos == null ? '–' : '${pos.altitude.round()} m'),
+              ],
+            ),
+          ),
+          if (_recording && pos != null)
+            Text('GPS-Genauigkeit ± ${pos.accuracy.round()} m'
+                '${tracker.paused ? ' · pausiert' : ''}',
+                style: Theme.of(context).textTheme.bodySmall),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: _finishing
+                  ? const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                        SizedBox(width: 12),
+                        Text('Höhen werden mit swisstopo abgeglichen …'),
+                      ]),
+                    )
+                  : Row(
+                      children: [
+                        if (!_recording)
+                          Expanded(
+                            child: FilledButton.icon(
+                              onPressed: _start,
+                              icon: const Icon(Icons.play_arrow),
+                              label: Text(t.points.isEmpty ? 'Start' : 'Fortsetzen'),
+                            ),
+                          )
+                        else
+                          Expanded(
+                            child: FilledButton.tonalIcon(
+                              onPressed: tracker.paused ? tracker.resume : tracker.pause,
+                              icon: Icon(tracker.paused ? Icons.play_arrow : Icons.pause),
+                              label: Text(tracker.paused ? 'Weiter' : 'Pause'),
+                            ),
+                          ),
+                        const SizedBox(width: 8),
+                        IconButton.filledTonal(
+                          iconSize: 28,
+                          tooltip: 'Foto',
+                          onPressed: _photo,
+                          icon: const Icon(Icons.photo_camera),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: t.points.isEmpty && !_recording ? null : _finish,
+                            icon: const Icon(Icons.flag),
+                            label: const Text('Beenden'),
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  final String label, value;
+  const _Stat(this.label, this.value);
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(value,
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w600)),
+          Text(label, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
+    );
+  }
+}

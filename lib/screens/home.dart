@@ -1,0 +1,173 @@
+import 'package:flutter/material.dart';
+
+import '../format.dart';
+import '../models.dart';
+import '../storage.dart';
+import '../tracker.dart';
+import 'settings.dart';
+import 'tour_detail.dart';
+import 'tracking.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  List<Tour> _tours = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  Future<void> _reload() async {
+    final tours = await TourStore.instance.loadAll();
+    if (!mounted) return;
+    setState(() {
+      _tours = tours;
+      _loading = false;
+    });
+  }
+
+  Future<void> _open(Tour t) async {
+    final tracker = Tracker.instance;
+    // laufende Tour: die Instanz des Trackers verwenden
+    final tour = tracker.tour?.id == t.id ? tracker.tour! : t;
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) =>
+          tour.finished ? TourDetailScreen(tour: tour) : TrackingScreen(tour: tour),
+    ));
+    _reload();
+  }
+
+  Future<void> _newTour() async {
+    final tracker = Tracker.instance;
+    if (tracker.recording && tracker.tour != null) {
+      return _open(tracker.tour!);
+    }
+    final t = Tour.create();
+    await TourStore.instance.save(t);
+    if (!mounted) return;
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => TrackingScreen(tour: t, autoStart: true)));
+    _reload();
+  }
+
+  Future<void> _delete(Tour t) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Tour löschen?'),
+        content: Text(
+            '„${t.displayTitle}“ und die Fotos werden vom Handy gelöscht. Ein bereits hochgeladener Beitrag bleibt auf der Webseite.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Abbrechen')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Löschen')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (Tracker.instance.tour?.id == t.id) await Tracker.instance.stop();
+    await TourStore.instance.delete(t);
+    _reload();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Unterwegs'),
+        actions: [
+          IconButton(
+            tooltip: 'Webseite verbinden',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+          ),
+        ],
+      ),
+      floatingActionButton: ListenableBuilder(
+        listenable: Tracker.instance,
+        builder: (context, _) => FloatingActionButton.extended(
+          onPressed: _newTour,
+          icon: Icon(Tracker.instance.recording ? Icons.directions_walk : Icons.add),
+          label: Text(Tracker.instance.recording ? 'Laufende Tour' : 'Neue Tour'),
+        ),
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _tours.isEmpty
+              ? const _Empty()
+              : RefreshIndicator(
+                  onRefresh: _reload,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+                    itemCount: _tours.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (context, i) {
+                      final t = _tours[i];
+                      final st = t.stats;
+                      final running = Tracker.instance.tour?.id == t.id &&
+                          Tracker.instance.recording;
+                      return Card(
+                        child: ListTile(
+                          onTap: () => _open(t),
+                          onLongPress: () => _delete(t),
+                          leading: CircleAvatar(
+                            child: Icon(running
+                                ? Icons.fiber_manual_record
+                                : t.wpPostId != null
+                                    ? Icons.cloud_done_outlined
+                                    : Icons.terrain),
+                          ),
+                          title: Text(t.displayTitle),
+                          subtitle: Text([
+                            fmtDate(t.created),
+                            fmtDistance(st.distance),
+                            '↑ ${st.ascent.round()} m',
+                            if (t.photos.isNotEmpty) '${t.photos.length} Fotos',
+                            if (running) 'läuft'
+                            else if (!t.finished) 'nicht beendet'
+                            else if (t.wpPostId != null) 'auf der Webseite',
+                          ].join(' · ')),
+                          trailing: const Icon(Icons.chevron_right),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.terrain, size: 72, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(height: 16),
+            Text('Noch keine Touren', style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 8),
+            const Text(
+              'Tippe auf „Neue Tour“, um eine Wanderung aufzuzeichnen. '
+              'Verbinde vorher oben rechts deine Webseite.',
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

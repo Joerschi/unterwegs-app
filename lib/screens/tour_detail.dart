@@ -1,0 +1,349 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../format.dart';
+import '../models.dart';
+import '../photos.dart';
+import '../storage.dart';
+import '../widgets/elevation_chart.dart';
+import '../widgets/tour_map.dart';
+import '../wordpress.dart';
+
+class TourDetailScreen extends StatefulWidget {
+  final Tour tour;
+  const TourDetailScreen({super.key, required this.tour});
+
+  @override
+  State<TourDetailScreen> createState() => _TourDetailScreenState();
+}
+
+class _TourDetailScreenState extends State<TourDetailScreen> {
+  late final _title = TextEditingController(text: widget.tour.title);
+  late final _text = TextEditingController(text: widget.tour.text);
+  bool _publish = false;
+
+  Tour get t => widget.tour;
+
+  @override
+  void dispose() {
+    _saveFields();
+    _title.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _saveFields() {
+    t.title = _title.text;
+    t.text = _text.text;
+    TourStore.instance.save(t);
+  }
+
+  void _snack(String msg) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+
+  Future<void> _addPhoto(bool gallery) async {
+    try {
+      final p = await addPhoto(t, fromGallery: gallery);
+      if (p != null) setState(() {});
+    } catch (e) {
+      _snack('Foto fehlgeschlagen: $e');
+    }
+  }
+
+  Future<void> _editPhoto(TourPhoto p) async {
+    final c = TextEditingController(text: p.caption);
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.file(File(p.path), cacheWidth: 900),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: c,
+              decoration: const InputDecoration(
+                  labelText: 'Bildunterschrift', border: OutlineInputBorder()),
+              maxLines: 2,
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'delete'),
+            child: Text('Entfernen', style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+          ),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, 'cover'), child: const Text('Als Titelbild')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, 'save'), child: const Text('OK')),
+        ],
+      ),
+    );
+    if (action == null) return;
+    setState(() {
+      if (action == 'delete') {
+        t.photos.remove(p);
+      } else {
+        p.caption = c.text;
+        if (action == 'cover') {
+          t.photos.remove(p);
+          t.photos.insert(0, p);
+        }
+      }
+    });
+    await TourStore.instance.save(t);
+  }
+
+  Future<void> _upload() async {
+    _saveFields();
+    final s = await WpSettings.load();
+    if (!mounted) return;
+    if (!s.complete) {
+      _snack('Bitte zuerst oben rechts auf der Startseite die Webseite verbinden.');
+      return;
+    }
+    final status = ValueNotifier<String>('Verbindung wird aufgebaut …');
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: Row(children: [
+            const SizedBox(
+                width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
+            const SizedBox(width: 16),
+            Expanded(
+              child: ValueListenableBuilder(
+                valueListenable: status,
+                builder: (_, v, __) => Text(v),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+    final client = WpClient(s);
+    try {
+      final (id, link) =
+          await client.publishTour(t, publish: _publish, onStatus: (v) => status.value = v);
+      t.wpPostId = id;
+      t.wpLink = link;
+      await TourStore.instance.save(t);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      setState(() {});
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(_publish ? 'Veröffentlicht 🎉' : 'Entwurf gespeichert ✓'),
+          content: Text(_publish
+              ? 'Der Beitrag ist jetzt auf deiner Webseite.'
+              : 'Der Beitrag liegt als Entwurf in WordPress. Dort kannst du ihn noch anpassen und veröffentlichen.'),
+          actions: [
+            TextButton(
+              onPressed: () => _launch(client.editLink(id)),
+              child: const Text('In WordPress bearbeiten'),
+            ),
+            FilledButton(
+              onPressed: () => _launch(link),
+              child: const Text('Ansehen'),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Hochladen fehlgeschlagen'),
+          content: Text('$e\n\nBereits hochgeladene Fotos werden beim nächsten Versuch nicht doppelt hochgeladen.'),
+          actions: [
+            FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK')),
+          ],
+        ),
+      );
+    }
+  }
+
+  Future<void> _launch(String url) async {
+    try {
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    } catch (_) {
+      _snack('Konnte den Link nicht öffnen: $url');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final st = t.stats;
+    final tt = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(title: Text(t.displayTitle)),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 32),
+        children: [
+          SizedBox(
+            height: 260,
+            child: TourMap(points: t.points, photos: t.photos, onPhotoTap: _editPhoto),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _chip(Icons.straighten, fmtDistance(st.distance)),
+                    _chip(Icons.north_east, '${st.ascent.round()} m'),
+                    _chip(Icons.south_east, '${st.descent.round()} m'),
+                    _chip(Icons.schedule, fmtHours(st.moving), tip: 'Gehzeit'),
+                    _chip(Icons.timer_outlined, fmtHours(st.duration), tip: 'Gesamtzeit'),
+                    _chip(Icons.landscape, '${fmtMeters(st.minEle)} – ${fmtMeters(st.maxEle)}'),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  t.elevationCorrected
+                      ? 'Höhen aus dem swisstopo-Höhenmodell'
+                      : 'Höhen vom GPS (ungenauer)',
+                  style: tt.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                ElevationChart(points: t.points),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: _title,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(
+                    labelText: 'Titel',
+                    hintText: t.displayTitle,
+                    border: const OutlineInputBorder(),
+                  ),
+                  onChanged: (_) => setState(() => t.title = _title.text),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: t.difficulty,
+                  decoration: const InputDecoration(
+                      labelText: 'Schwierigkeit (SAC)', border: OutlineInputBorder()),
+                  items: [
+                    for (final e in difficulties.entries)
+                      DropdownMenuItem(value: e.key, child: Text(e.value)),
+                  ],
+                  onChanged: (v) {
+                    t.difficulty = v ?? '';
+                    TourStore.instance.save(t);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _text,
+                  minLines: 5,
+                  maxLines: 15,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'Text zum Beitrag',
+                    hintText: 'Wie war die Tour? Route, Highlights, Einkehr …',
+                    alignLabelWithHint: true,
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Row(children: [
+                  Text('Fotos (${t.photos.length})', style: tt.titleMedium),
+                  const Spacer(),
+                  IconButton(
+                      tooltip: 'Aus Galerie',
+                      onPressed: () => _addPhoto(true),
+                      icon: const Icon(Icons.photo_library_outlined)),
+                  IconButton(
+                      tooltip: 'Foto aufnehmen',
+                      onPressed: () => _addPhoto(false),
+                      icon: const Icon(Icons.photo_camera_outlined)),
+                ]),
+                if (t.photos.isEmpty)
+                  Text('Noch keine Fotos.', style: tt.bodySmall)
+                else
+                  SizedBox(
+                    height: 96,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: t.photos.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (_, i) {
+                        final p = t.photos[i];
+                        return GestureDetector(
+                          onTap: () => _editPhoto(p),
+                          child: Stack(children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.file(File(p.path),
+                                  width: 96, height: 96, fit: BoxFit.cover, cacheWidth: 240),
+                            ),
+                            if (i == 0)
+                              const Positioned(
+                                  left: 4,
+                                  top: 4,
+                                  child: Icon(Icons.star, color: Colors.amber, size: 18)),
+                            if (p.caption.isNotEmpty)
+                              const Positioned(
+                                  right: 4,
+                                  bottom: 4,
+                                  child: Icon(Icons.notes, color: Colors.white, size: 18)),
+                          ]),
+                        );
+                      },
+                    ),
+                  ),
+                const SizedBox(height: 20),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Direkt veröffentlichen'),
+                  subtitle: const Text('Aus: wird als Entwurf gespeichert'),
+                  value: _publish,
+                  onChanged: (v) => setState(() => _publish = v),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _upload,
+                    icon: const Icon(Icons.cloud_upload_outlined),
+                    label: Text(t.wpPostId == null
+                        ? 'Auf die Webseite hochladen'
+                        : 'Beitrag aktualisieren'),
+                  ),
+                ),
+                if (t.wpLink != null) ...[
+                  const SizedBox(height: 8),
+                  Center(
+                    child: TextButton.icon(
+                      onPressed: () => _launch(t.wpLink!),
+                      icon: const Icon(Icons.open_in_new, size: 18),
+                      label: const Text('Beitrag ansehen'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(IconData icon, String text, {String? tip}) {
+    final c = Chip(avatar: Icon(icon, size: 18), label: Text(text));
+    return tip == null ? c : Tooltip(message: tip, child: c);
+  }
+}
