@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'format.dart';
+import 'radio.dart';
 import 'screens/tracking.dart';
 import 'system.dart';
 import 'models.dart';
@@ -143,10 +144,14 @@ Future<void> startMotoTour(BuildContext context) async {
   }
   if (!context.mounted) return;
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrackingScreen(tour: t)));
+  // eingebautes Radio: Stream direkt in der App
+  final radio = await UwRadio.enabled();
+  if (radio) UwRadio.instance.play();
   final apps = await SystemService.motoApps();
   if (apps.isNotEmpty) {
     await Future<void>.delayed(const Duration(milliseconds: 700));
-    final play = await SystemService.motoPlayDelay();
+    // mit eingebautem Radio keine Play-Taste senden – sonst startet eine zweite Musik-App
+    final play = radio ? 0 : await SystemService.motoPlayDelay();
     await SystemService.launch(apps.map((a) => a['package']!).toList(), playAfterMs: play * 1000);
   }
 }

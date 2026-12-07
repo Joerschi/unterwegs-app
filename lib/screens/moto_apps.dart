@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../home_widget_sync.dart';
+import '../radio.dart';
 import '../system.dart';
 import '../tracker.dart';
 
@@ -17,6 +18,9 @@ class _MotoAppsScreenState extends State<MotoAppsScreen> {
   List<InstalledApp>? _all;
   String _q = '';
   int _play = 4;
+  bool _radio = false;
+  String _station = 'live', _quality = 'mp3-192';
+  final _url = TextEditingController();
 
   @override
   void initState() {
@@ -27,6 +31,17 @@ class _MotoAppsScreenState extends State<MotoAppsScreen> {
     SystemService.motoPlayDelay().then((v) {
       if (mounted) setState(() => _play = v);
     });
+    () async {
+      final on = await UwRadio.enabled(), st = await UwRadio.station(), q = await UwRadio.quality();
+      final u = await UwRadio.customUrl();
+      if (!mounted) return;
+      setState(() {
+        _radio = on;
+        _station = st;
+        _quality = q;
+        _url.text = u;
+      });
+    }();
     SystemService.apps().then((v) {
       if (mounted) setState(() => _all = v);
     }).catchError((_) {
@@ -37,6 +52,102 @@ class _MotoAppsScreenState extends State<MotoAppsScreen> {
   Future<void> _save() async {
     await SystemService.saveMotoApps(_selected);
     TourWidget.update(recording: Tracker.instance.recording, tour: Tracker.instance.tour);
+  }
+
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+
+  Widget _radioCard() {
+    final r = UwRadio.instance;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.radio),
+            title: const Text('Radio in der App'),
+            subtitle: const Text('Spielt den Stream direkt – ohne Radio-App, läuft auch bei gesperrtem Bildschirm'),
+            value: _radio,
+            onChanged: (v) {
+              setState(() => _radio = v);
+              UwRadio.setEnabled(v);
+            },
+          ),
+          if (_radio) ...[
+            DropdownButtonFormField<String>(
+              initialValue: radioStations.any((x) => x.slug == _station) ? _station : 'live',
+              decoration: const InputDecoration(labelText: 'Sender', isDense: true),
+              items: [for (final st in radioStations) DropdownMenuItem(value: st.slug, child: Text(st.name))],
+              onChanged: (v) {
+                if (v == null) return;
+                setState(() => _station = v);
+                UwRadio.setStation(v);
+              },
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: _quality,
+              decoration: const InputDecoration(labelText: 'Qualität (mobile Daten)', isDense: true),
+              items: [
+                for (final e in radioQualities.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
+              ],
+              onChanged: (v) {
+                if (v == null) return;
+                setState(() => _quality = v);
+                UwRadio.setQuality(v);
+              },
+            ),
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Eigene Stream-Adresse', style: TextStyle(fontSize: 14)),
+              children: [
+                TextField(
+                  controller: _url,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                      hintText: 'https://… (leer = Sender oben)', isDense: true),
+                  onChanged: UwRadio.setCustomUrl,
+                ),
+              ],
+            ),
+            AnimatedBuilder(
+              animation: Listenable.merge([r.playing, r.connecting, r.nowPlaying]),
+              builder: (_, __) => Row(children: [
+                TextButton.icon(
+                  onPressed: () async {
+                    if (r.active) {
+                      await r.stop();
+                    } else {
+                      await r.play();
+                    }
+                    if (mounted) setState(() {});
+                  },
+                  icon: Icon(r.active ? Icons.stop : Icons.play_arrow),
+                  label: Text(r.active ? 'Stopp' : 'Probehören'),
+                ),
+                Expanded(
+                  child: Text(
+                    r.connecting.value ? 'Verbinde …' : (r.playing.value ? (r.nowPlaying.value ?? 'Live') : ''),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ]),
+            ),
+            if (_selected.any((a) => (a['label'] ?? a['package'] ?? '').toLowerCase().contains('sunshine') ||
+                (a['package'] ?? '').contains('sunshine')))
+              Text('Tipp: Die sunshine-live-App unten kannst du jetzt entfernen – sonst laufen zwei Radios.',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
+          ],
+        ]),
+      ),
+    );
   }
 
   bool _isSel(String p) => _selected.any((a) => a['package'] == p);
@@ -50,12 +161,18 @@ class _MotoAppsScreenState extends State<MotoAppsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('MOTO-START')),
       body: Column(children: [
-        Padding(
+        Flexible(
+          flex: 3,
+          child: SingleChildScrollView(
+          child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Diese Apps starten zusammen mit einer Motorrad-Tour – über den Knopf „🏍 MOTO“ im Widget '
+            const Text('Das startet zusammen mit einer Motorrad-Tour – über den Knopf „🏍 MOTO“ im Widget '
                 'oder „Motorrad-Tour starten“ in der App. Die zuletzt gewählte App liegt danach oben.'),
             const SizedBox(height: 10),
+            _radioCard(),
+            const Text('Weitere Apps', style: TextStyle(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
             if (_selected.isEmpty)
               const Text('Noch keine Apps gewählt.', style: TextStyle(fontStyle: FontStyle.italic))
             else
@@ -96,14 +213,14 @@ class _MotoAppsScreenState extends State<MotoAppsScreen> {
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                   onPressed: () => SystemService.launch(_selected.map((a) => a['package']!).toList(),
-                      playAfterMs: _play * 1000),
+                      playAfterMs: _radio ? 0 : _play * 1000),
                   icon: const Icon(Icons.play_arrow),
                   label: const Text('Jetzt testen'),
                 ),
               ),
-            SwitchListTile(
+            if (!_radio) SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Radio automatisch abspielen'),
+              title: const Text('Radio-App automatisch abspielen'),
               subtitle: Text(_play > 0
                   ? 'Drückt nach $_play Sekunden „Play“ – wie die Play-Taste am Kopfhörer'
                   : 'Aus – Play selbst drücken'),
@@ -113,7 +230,7 @@ class _MotoAppsScreenState extends State<MotoAppsScreen> {
                 SystemService.setMotoPlayDelay(_play);
               },
             ),
-            if (_play > 0)
+            if (!_radio && _play > 0)
               Row(children: [
                 const Text('Wartezeit'),
                 Expanded(
@@ -137,7 +254,10 @@ class _MotoAppsScreenState extends State<MotoAppsScreen> {
             ),
           ]),
         ),
+          ),
+        ),
         Expanded(
+          flex: 2,
           child: _all == null
               ? const Center(child: CircularProgressIndicator())
               : ListView.builder(

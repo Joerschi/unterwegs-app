@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../radio.dart';
 import '../elevation.dart';
 import '../format.dart';
 import '../models.dart';
@@ -93,6 +94,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
     if (ok != true) return;
     setState(() => _finishing = true);
     if (_isThisTour) await tracker.stop();
+    await UwRadio.instance.stop();
     final t = widget.tour;
     t.finished = true;
     try {
@@ -174,6 +176,7 @@ class _TrackingScreenState extends State<TrackingScreen> {
               ],
             ),
           ),
+          if (t.mapType == 'moto' || UwRadio.instance.active) const RadioBar(),
           if (_recording && pos != null)
             Text('GPS-Genauigkeit ± ${pos.accuracy.round()} m'
                 '${tracker.paused ? ' · pausiert' : ''}',
@@ -251,6 +254,58 @@ class _Stat extends StatelessWidget {
           Text(label, style: Theme.of(context).textTheme.bodySmall),
         ],
       ),
+    );
+  }
+}
+
+
+/// Radio-Leiste in der Aufzeichnung: Sender, laufender Titel, Play/Stop.
+class RadioBar extends StatelessWidget {
+  const RadioBar({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final r = UwRadio.instance;
+    final cs = Theme.of(context).colorScheme;
+    return AnimatedBuilder(
+      animation: Listenable.merge([r.playing, r.connecting, r.nowPlaying]),
+      builder: (context, _) {
+        final on = r.active;
+        final sub = r.connecting.value
+            ? 'Verbinde …'
+            : r.playing.value
+                ? (r.nowPlaying.value ?? 'Live')
+                : 'Aus';
+        return Container(
+          margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(children: [
+            Icon(Icons.radio, color: on ? cs.primary : cs.onSurfaceVariant),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(r.stationName.isEmpty ? 'Radio' : r.stationName,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+              ]),
+            ),
+            if (r.connecting.value)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+              ),
+            IconButton.filledTonal(
+              tooltip: on ? 'Radio aus' : 'Radio an',
+              onPressed: r.toggle,
+              icon: Icon(on ? Icons.stop : Icons.play_arrow),
+            ),
+          ]),
+        );
+      },
     );
   }
 }

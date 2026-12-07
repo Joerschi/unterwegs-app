@@ -107,3 +107,35 @@ if "TourWidgetProvider" not in s:
 open(p, "w", encoding="utf-8").write(s)
 PY
 echo "Widget eingerichtet"
+
+# --- Eingebautes Radio (just_audio_background) ---
+python3 - "$M" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+RADIO = """
+        <!-- unterwegs-radio: eingebautes Radio (just_audio_background) -->
+        <service android:name="com.ryanheise.audioservice.AudioService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="true" tools:ignore="Instantiatable">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+            android:exported="true" tools:ignore="Instantiatable">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+    </application>"""
+if "unterwegs-radio" not in s:
+    if "xmlns:tools" not in s:
+        s = s.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android"',
+                      '<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n    xmlns:tools="http://schemas.android.com/tools"', 1)
+    s = s.replace('<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>',
+                  '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>\n    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>', 1)
+    s = s.replace("</application>", RADIO, 1)
+open(p, "w", encoding="utf-8").write(s)
+PY
+echo "Radio eingerichtet"

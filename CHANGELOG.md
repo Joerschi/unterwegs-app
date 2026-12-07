@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.4.0
+- Eingebautes Radio: „Radio sunshine live“ läuft direkt in der App – ohne Radio-App und ohne Play-Taste
+- Startet mit der Motorrad-Tour (Widget „🏍 MOTO“), spielt bei gesperrtem Bildschirm weiter, Play/Stopp in der Benachrichtigung
+- Radio-Leiste in der Aufzeichnung mit laufendem Titel; stoppt beim Beenden der Tour
+- Verbindet sich nach Funklöchern und Tunnels selbst neu
+- Sender wählbar (u. a. sunshine live Schweiz, Techno, House, Classics), Qualität „Sparsam“ für mobile Daten, eigene Stream-Adresse möglich
+- Die bisherige Lösung (Radio-App öffnen + Play) bleibt als Alternative
+
 ## Plugin 1.8.0
 - Alle bestehenden Beiträge zeigen ihre Bildergalerie im Unterwegs-Stil („Bilder von unterwegs · N Momente“, Diashow, Lightbox)
 - Neuer Shortcode `[unterwegs_galerie ids="…"]` für Beiträge ohne Elementor

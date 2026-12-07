@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
 import 'lock.dart';
+import 'radio.dart';
 import 'theme.dart';
 import 'screens/root.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await UwRadio.init();
   runApp(const UnterwegsApp());
 }
 
