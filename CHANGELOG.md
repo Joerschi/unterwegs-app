@@ -1,5 +1,8 @@
 # Changelog
 
+## Plugin 1.9.0
+- Beiträge aus der App bekommen unten automatisch den Block „Aktuellste“ (3 neueste Beiträge) und „Kategorien“ – im Stil deiner eigenen Beiträge
+
 ## 2.4.1
 - Fehler behoben: Eine gelöschte Tour kam wieder. Android hatte beim Wiederherstellen der App den alten Widget-Klick („MOTO“/„Start“) nochmals ausgeführt und so eine neue Tour angelegt
 - Gelöschte Touren können auch durch ein verspätetes Speichern der Aufzeichnung nicht mehr zurückkommen

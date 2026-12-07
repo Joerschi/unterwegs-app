@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Unterwegs – Touren
  * Description: Zeigt Touren aus der Unterwegs-App an: Karte (swisstopo), Höhenprofil, Tour-Steckbrief, Fotos und GPX-Download. Trägt alle Touren automatisch in beide Karten auf der Startseite ein und zeigt die Bildergalerien aller Beiträge im Unterwegs-Stil. Shortcode: [unterwegs_tour]
- * Version: 1.8.1
+ * Version: 1.9.0
  * Author: howeverto.me
  * License: GPLv2 or later
  * Text Domain: unterwegs-touren
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('UNTERWEGS_VERSION', '1.8.1');
+define('UNTERWEGS_VERSION', '1.9.0');
 
 /* ------------------------------------------------------------------ *
  * 1. Felder, die die App über die REST-API befüllt
@@ -623,3 +623,40 @@ add_filter('the_content', function ($content) {
     $content = preg_replace('#\*\*(.+?)\*\*#s', '<strong>$1</strong>', $content);
     return $content;
 }, 8);
+
+/* ------------------------------------------------------------------ *
+ * 7. Beitrags-Fuss für App-Beiträge: „Aktuellste“ + „Kategorien“
+ *    Deine eigenen Beiträge haben diesen Block in Elementor; Beiträge aus
+ *    der App bekommen ihn automatisch im gleichen Stil.
+ * ------------------------------------------------------------------ */
+function unterwegs_render_footer() {
+    $recent = get_posts(['numberposts' => 3, 'post_status' => 'publish', 'suppress_filters' => false]);
+    $h  = '<div class="uw-fuss"><div class="uw-fuss__col">';
+    $h .= '<div class="widget widget_recent_posts--modern modern aheto_recent-posts"><h5 class="widget-recent-title uw-fuss__title">Aktuellste</h5><ul>';
+    foreach ($recent as $p) {
+        $img = get_the_post_thumbnail_url($p, 'thumbnail');
+        $h .= '<li class="' . ($img ? 'with-thumb' : '') . '">';
+        if ($img) $h .= '<div class="widget-img" style="background-image:url(' . esc_url($img) . ')"></div>';
+        $h .= '<div class="widget-text"><a href="' . esc_url(get_permalink($p)) . '" class="post-title">'
+            . esc_html(get_the_title($p)) . '</a><span class="post-date">'
+            . esc_html(date_i18n('d F, Y', get_post_time('U', false, $p))) . '</span></div></li>';
+    }
+    $h .= '</ul></div></div><div class="uw-fuss__col">';
+    $h .= '<h5 class="uw-fuss__title">Kategorien</h5><div class="tagcloud">';
+    $cats = get_categories(['hide_empty' => true, 'orderby' => 'name']);
+    foreach ($cats as $c) {
+        $h .= '<a href="' . esc_url(get_category_link($c)) . '" class="tag-cloud-link">' . esc_html($c->name) . '</a> ';
+    }
+    $h .= '</div></div></div>';
+    return $h;
+}
+add_shortcode('unterwegs_fuss', 'unterwegs_render_footer');
+
+add_filter('the_content', function ($content) {
+    if (!is_singular('post') || !in_the_loop() || !is_main_query()) return $content;
+    // nur App-Beiträge (Kopf/Tour aus dem Plugin) und nur, wenn der Block nicht schon da ist
+    if (strpos($content, 'uw-head') === false && strpos($content, 'uw-card') === false) return $content;
+    if (strpos($content, 'uw-fuss') !== false || strpos($content, 'widget-recent-title') !== false) return $content;
+    unterwegs_enqueue_style();
+    return $content . unterwegs_render_footer();
+}, 30);
