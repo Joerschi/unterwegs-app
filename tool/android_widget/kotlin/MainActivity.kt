@@ -1,6 +1,12 @@
 package me.howeverto.unterwegs
 
+import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.KeyEvent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
@@ -25,7 +31,21 @@ class MainActivity : FlutterFragmentActivity() {
                     when (call.method) {
                         "checks" -> result.success(SystemChecks.read(this))
                         "apps" -> result.success(listApps())
-                        "launch" -> result.success(launch(call.argument<List<String>>("packages") ?: emptyList()))
+                        "launch" -> {
+                            val ok = launch(call.argument<List<String>>("packages") ?: emptyList())
+                            // optional: danach „Play“ senden, damit das Radio gleich spielt
+                            val playAfter = call.argument<Int>("playAfterMs") ?: 0
+                            if (ok && playAfter > 0) {
+                                val h = Handler(Looper.getMainLooper())
+                                h.postDelayed({ sendPlay() }, playAfter.toLong())
+                                h.postDelayed({ sendPlay() }, playAfter.toLong() + 3000)
+                            }
+                            result.success(ok)
+                        }
+                        "mediaPlay" -> {
+                            sendPlay()
+                            result.success(true)
+                        }
                         "openLocationSettings" -> {
                             startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                             result.success(true)
@@ -83,6 +103,18 @@ class MainActivity : FlutterFragmentActivity() {
             }
             .distinctBy { it["package"] }
             .sortedBy { (it["label"] as String).lowercase() }
+    }
+
+    /**
+     * Sendet die Medientaste „Play“ – wie die Play-Taste am Kopfhörer oder Lenker.
+     * Android leitet sie an die zuletzt aktive Musik-/Radio-App weiter.
+     * „Play“ (nicht „Play/Pause“): läuft die Musik schon, passiert nichts.
+     */
+    private fun sendPlay() {
+        val am = applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val t = SystemClock.uptimeMillis()
+        am.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY, 0))
+        am.dispatchMediaKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY, 0))
     }
 
     /** Startet mehrere Apps auf einmal – die letzte liegt danach oben. */

@@ -44,10 +44,10 @@ class SystemService {
     }).toList();
   }
 
-  static Future<bool> launch(List<String> packages) async {
+  static Future<bool> launch(List<String> packages, {int playAfterMs = 0}) async {
     if (packages.isEmpty) return false;
     try {
-      return (await _ch.invokeMethod('launch', {'packages': packages})) == true;
+      return (await _ch.invokeMethod('launch', {'packages': packages, 'playAfterMs': playAfterMs})) == true;
     } catch (_) {
       return false;
     }
@@ -65,6 +65,11 @@ class SystemService {
     if (raw == null) return [];
     return (jsonDecode(raw) as List).map((e) => Map<String, String>.from(e as Map)).toList();
   }
+
+  /// „Play“ automatisch senden (Sekunden nach dem Start, 0 = aus)
+  static Future<int> motoPlayDelay() async => (await SharedPreferences.getInstance()).getInt('motoPlay') ?? 4;
+
+  static Future<void> setMotoPlayDelay(int s) async => (await SharedPreferences.getInstance()).setInt('motoPlay', s);
 
   static Future<void> saveMotoApps(List<Map<String, String>> apps) async =>
       (await SharedPreferences.getInstance()).setString('motoApps', jsonEncode(apps));

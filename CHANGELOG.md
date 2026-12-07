@@ -5,6 +5,9 @@
 - Neuer Shortcode `[unterwegs_galerie ids="…"]` für Beiträge ohne Elementor
 - Weltkarte „Wo ich schon war“: neue Touren bekommen automatisch einen Punkt und eine Kachel
 
+## 2.3.1
+- Moto-Start: Radio automatisch abspielen – die App drückt nach einstellbarer Zeit „Play“ (wie die Play-Taste am Kopfhörer)
+
 ## 2.3.0
 - Widget zeigt Prüfungen: 📍 GPS und 🔋 Hintergrund (grün = bereit, gelb = Handlungsbedarf); Tipp darauf öffnet die Prüfung
 - Neue Seite „Bereit für die Tour?“ mit „Beheben“-Knöpfen (GPS, Standort-Freigabe, Akku-Optimierung, Mitteilungen)

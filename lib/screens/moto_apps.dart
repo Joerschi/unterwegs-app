@@ -16,12 +16,16 @@ class _MotoAppsScreenState extends State<MotoAppsScreen> {
   List<Map<String, String>> _selected = [];
   List<InstalledApp>? _all;
   String _q = '';
+  int _play = 4;
 
   @override
   void initState() {
     super.initState();
     SystemService.motoApps().then((v) {
       if (mounted) setState(() => _selected = v);
+    });
+    SystemService.motoPlayDelay().then((v) {
+      if (mounted) setState(() => _play = v);
     });
     SystemService.apps().then((v) {
       if (mounted) setState(() => _all = v);
@@ -91,11 +95,40 @@ class _MotoAppsScreenState extends State<MotoAppsScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
-                  onPressed: () => SystemService.launch(_selected.map((a) => a['package']!).toList()),
+                  onPressed: () => SystemService.launch(_selected.map((a) => a['package']!).toList(),
+                      playAfterMs: _play * 1000),
                   icon: const Icon(Icons.play_arrow),
                   label: const Text('Jetzt testen'),
                 ),
               ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Radio automatisch abspielen'),
+              subtitle: Text(_play > 0
+                  ? 'Drückt nach $_play Sekunden „Play“ – wie die Play-Taste am Kopfhörer'
+                  : 'Aus – Play selbst drücken'),
+              value: _play > 0,
+              onChanged: (v) {
+                setState(() => _play = v ? 4 : 0);
+                SystemService.setMotoPlayDelay(_play);
+              },
+            ),
+            if (_play > 0)
+              Row(children: [
+                const Text('Wartezeit'),
+                Expanded(
+                  child: Slider(
+                    value: _play.toDouble(),
+                    min: 2,
+                    max: 10,
+                    divisions: 8,
+                    label: '$_play s',
+                    onChanged: (v) => setState(() => _play = v.round()),
+                    onChangeEnd: (v) => SystemService.setMotoPlayDelay(v.round()),
+                  ),
+                ),
+                Text('$_play s'),
+              ]),
             const Divider(),
             TextField(
               decoration: const InputDecoration(

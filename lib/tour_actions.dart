@@ -146,6 +146,7 @@ Future<void> startMotoTour(BuildContext context) async {
   final apps = await SystemService.motoApps();
   if (apps.isNotEmpty) {
     await Future<void>.delayed(const Duration(milliseconds: 700));
-    await SystemService.launch(apps.map((a) => a['package']!).toList());
+    final play = await SystemService.motoPlayDelay();
+    await SystemService.launch(apps.map((a) => a['package']!).toList(), playAfterMs: play * 1000);
   }
 }
