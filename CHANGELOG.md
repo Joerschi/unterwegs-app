@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.1
+- Fehler behoben: Eine gelöschte Tour kam wieder. Android hatte beim Wiederherstellen der App den alten Widget-Klick („MOTO“/„Start“) nochmals ausgeführt und so eine neue Tour angelegt
+- Gelöschte Touren können auch durch ein verspätetes Speichern der Aufzeichnung nicht mehr zurückkommen
+
 ## 2.4.0
 - Eingebautes Radio: „Radio sunshine live“ läuft direkt in der App – ohne Radio-App und ohne Play-Taste
 - Startet mit der Motorrad-Tour (Widget „🏍 MOTO“), spielt bei gesperrtem Bildschirm weiter, Play/Stopp in der Benachrichtigung

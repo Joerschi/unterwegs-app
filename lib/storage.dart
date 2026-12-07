@@ -36,14 +36,24 @@ class TourStore {
     return tours;
   }
 
+  /// gelöschte Touren – ein verspätetes Speichern (z. B. von der laufenden Aufzeichnung)
+  /// darf sie nicht wieder auferstehen lassen
+  final Set<String> _deleted = {};
+
   Future<void> save(Tour t) async {
+    if (_deleted.contains(t.id)) return;
     final d = await _dir('tours');
     final tmp = File('${d.path}/${t.id}.json.tmp');
     await tmp.writeAsString(jsonEncode(t.toJson()));
+    if (_deleted.contains(t.id)) {
+      if (await tmp.exists()) await tmp.delete();
+      return;
+    }
     await tmp.rename('${d.path}/${t.id}.json');
   }
 
   Future<void> delete(Tour t) async {
+    _deleted.add(t.id);
     final d = await _dir('tours');
     final f = File('${d.path}/${t.id}.json');
     if (await f.exists()) await f.delete();

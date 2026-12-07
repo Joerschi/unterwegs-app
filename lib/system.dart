@@ -53,6 +53,22 @@ class SystemService {
     }
   }
 
+  /// true = App wurde gerade bewusst geöffnet (nicht aus „Zuletzt verwendet“ wiederhergestellt)
+  static Future<bool> freshLaunch() async {
+    try {
+      return (await _ch.invokeMethod('freshLaunch')) != false;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Startabsicht verbrauchen, damit ein Widget-Klick nicht doppelt ausgeführt wird
+  static Future<void> consumeLaunch() async {
+    try {
+      await _ch.invokeMethod('consumeIntent');
+    } catch (_) {}
+  }
+
   static Future<void> open(String what) async {
     try {
       await _ch.invokeMethod(what);

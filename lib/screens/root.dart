@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 
+import '../system.dart';
+
 import '../backup.dart';
 import '../home_widget_sync.dart';
 import '../models.dart';
@@ -100,7 +102,14 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _widgetSub = HomeWidget.widgetClicked.listen(_fromWidget);
-    HomeWidget.initiallyLaunchedFromHomeWidget().then(_fromWidget);
+    HomeWidget.initiallyLaunchedFromHomeWidget().then((uri) async {
+      if (uri == null) return;
+      // Nur ausführen, wenn wirklich gerade aufs Widget getippt wurde – nicht wenn Android
+      // die App aus „Zuletzt verwendet“ neu aufbaut (sonst entsteht immer wieder eine neue Tour).
+      final fresh = await SystemService.freshLaunch();
+      await SystemService.consumeLaunch();
+      if (fresh) _fromWidget(uri);
+    });
     TourWidget.update(recording: Tracker.instance.recording, tour: Tracker.instance.tour);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final rel = await AppVersion.checkForUpdate();

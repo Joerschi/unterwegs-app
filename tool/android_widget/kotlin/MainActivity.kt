@@ -31,6 +31,14 @@ class MainActivity : AudioServiceFragmentActivity() {
                 try {
                     when (call.method) {
                         "checks" -> result.success(SystemChecks.read(this))
+                        // Wurde die App frisch über das Widget geöffnet – oder nur aus „Zuletzt verwendet“
+                        // wiederhergestellt? Dann darf der alte Widget-Klick nicht nochmals eine Tour starten.
+                        "freshLaunch" -> result.success(
+                            (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0)
+                        "consumeIntent" -> {
+                            setIntent(Intent(Intent.ACTION_MAIN))
+                            result.success(true)
+                        }
                         "apps" -> result.success(listApps())
                         "launch" -> {
                             val ok = launch(call.argument<List<String>>("packages") ?: emptyList())
