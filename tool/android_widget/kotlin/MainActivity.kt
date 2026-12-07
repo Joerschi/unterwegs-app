@@ -1,0 +1,97 @@
+package me.howeverto.unterwegs
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.net.Uri
+import android.provider.Settings
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
+
+/**
+ * Hauptfenster. Zusätzlich ein Kanal „unterwegs/system“ für:
+ *  - Prüfungen (GPS, Standortfreigabe, Hintergrund/Akku, Mitteilungen)
+ *  - Liste der installierten Apps und Starten von Apps (Moto-Start: Radio, Blitzer …)
+ *  - Öffnen der passenden Android-Einstellungen
+ */
+class MainActivity : FlutterFragmentActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "unterwegs/system")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "checks" -> result.success(SystemChecks.read(this))
+                        "apps" -> result.success(listApps())
+                        "launch" -> result.success(launch(call.argument<List<String>>("packages") ?: emptyList()))
+                        "openLocationSettings" -> {
+                            startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+                            result.success(true)
+                        }
+                        "requestBattery" -> {
+                            val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))
+                            try {
+                                startActivity(i)
+                            } catch (e: Exception) {
+                                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                            }
+                            result.success(true)
+                        }
+                        "openNotificationSettings" -> {
+                            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+                            result.success(true)
+                        }
+                        "openAppSettings" -> {
+                            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                            result.success(true)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("system", e.message, null)
+                }
+            }
+    }
+
+    private fun listApps(): List<Map<String, Any>> {
+        val pm = packageManager
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(intent, 0)
+            .filter { it.activityInfo.packageName != packageName }
+            .map {
+                val icon = try {
+                    val d = it.loadIcon(pm)
+                    val size = 96
+                    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                    val c = Canvas(bmp)
+                    d.setBounds(0, 0, size, size)
+                    d.draw(c)
+                    val out = ByteArrayOutputStream()
+                    bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                    out.toByteArray()
+                } catch (e: Exception) {
+                    ByteArray(0)
+                }
+                mapOf(
+                    "package" to it.activityInfo.packageName,
+                    "label" to it.loadLabel(pm).toString(),
+                    "icon" to icon
+                )
+            }
+            .distinctBy { it["package"] }
+            .sortedBy { (it["label"] as String).lowercase() }
+    }
+
+    /** Startet mehrere Apps auf einmal – die letzte liegt danach oben. */
+    private fun launch(packages: List<String>): Boolean {
+        val intents = packages.mapNotNull { p ->
+            packageManager.getLaunchIntentForPackage(p)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (intents.isEmpty()) return false
+        startActivities(intents.toTypedArray())
+        return true
+    }
+}

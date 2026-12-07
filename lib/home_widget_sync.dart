@@ -2,6 +2,7 @@ import 'package:home_widget/home_widget.dart';
 
 import 'format.dart';
 import 'models.dart';
+import 'system.dart';
 
 /// Hält das Startbildschirm-Widget „Tour starten“ aktuell.
 class TourWidget {
@@ -14,6 +15,8 @@ class TourWidget {
       }
       await HomeWidget.saveWidgetData<bool>('recording', recording);
       await HomeWidget.saveWidgetData<String>('status', status);
+      final apps = await SystemService.motoApps();
+      await HomeWidget.saveWidgetData<String>('motoApps', apps.map((a) => a['label'] ?? '').join(', '));
       await HomeWidget.updateWidget(androidName: 'TourWidgetProvider');
     } catch (_) {
       // Widget ist optional

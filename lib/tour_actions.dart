@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'format.dart';
+import 'screens/tracking.dart';
+import 'system.dart';
 import 'models.dart';
 import 'storage.dart';
 import 'tracker.dart';
@@ -119,4 +121,31 @@ Future<void> applyWorkout(Tour t, Workout w) async {
   if (t.source.isEmpty) t.source = 'Samsung Health';
   t.finished = true;
   await TourStore.instance.save(t);
+}
+
+
+/// Motorrad-Tour starten und die Moto-Start-Apps öffnen (Radio, Blitzer …).
+Future<void> startMotoTour(BuildContext context) async {
+  final tracker = Tracker.instance;
+  Tour t;
+  if (tracker.recording && tracker.tour != null) {
+    t = tracker.tour!;
+  } else {
+    t = Tour.create()..mapType = 'moto';
+    await TourStore.instance.save(t);
+    final err = await tracker.start(t);
+    if (err != null) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      }
+      return;
+    }
+  }
+  if (!context.mounted) return;
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrackingScreen(tour: t)));
+  final apps = await SystemService.motoApps();
+  if (apps.isNotEmpty) {
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    await SystemService.launch(apps.map((a) => a['package']!).toList());
+  }
 }

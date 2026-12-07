@@ -17,6 +17,7 @@ if "ACCESS_FINE_LOCATION" not in s:
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED"/>
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>
@@ -79,11 +80,20 @@ W=tool/android_widget
 RES=android/app/src/main/res
 cp -r $W/res/* $RES/
 KT=$(dirname "$(find android/app/src/main -name 'MainActivity.kt' | head -1)")
-cp $W/kotlin/TourWidgetProvider.kt "$KT/"
+cp $W/kotlin/*.kt "$KT/"
 python3 - "$M" <<'PY'
 import sys
 p = sys.argv[1]
 s = open(p, encoding="utf-8").read()
+if "unterwegs-launcher-query" not in s:
+    s = s.replace("</manifest>", """    <!-- unterwegs-launcher-query -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+    </queries>
+</manifest>""", 1)
 if "TourWidgetProvider" not in s:
     rec = """
         <receiver android:name=".TourWidgetProvider" android:exported="true">
@@ -94,6 +104,6 @@ if "TourWidgetProvider" not in s:
         </receiver>
     </application>"""
     s = s.replace("</application>", rec, 1)
-    open(p, "w", encoding="utf-8").write(s)
+open(p, "w", encoding="utf-8").write(s)
 PY
 echo "Widget eingerichtet"

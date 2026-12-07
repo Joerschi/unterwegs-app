@@ -215,6 +215,12 @@ class _TimelineScreenState extends State<TimelineScreen> {
             onTap: () => Navigator.pop(c, 'record'),
           ),
           ListTile(
+            leading: const Text('🏍️', style: TextStyle(fontSize: 22)),
+            title: const Text('Motorrad-Tour starten'),
+            subtitle: const Text('Aufzeichnung + deine Moto-Start-Apps (Radio, Blitzer …)'),
+            onTap: () => Navigator.pop(c, 'moto'),
+          ),
+          ListTile(
             leading: const Icon(Icons.favorite_outline),
             title: const Text('Training aus Samsung Health'),
             onTap: () => Navigator.pop(c, 'health'),
@@ -238,6 +244,9 @@ class _TimelineScreenState extends State<TimelineScreen> {
         break;
       case 'gpx':
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MassImportScreen()));
+        break;
+      case 'moto':
+        await startMotoTour(context);
         break;
       case 'record':
         final t = Tour.create();

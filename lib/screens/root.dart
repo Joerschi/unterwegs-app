@@ -10,6 +10,8 @@ import '../storage.dart';
 import '../tracker.dart';
 import '../version.dart';
 import 'tracking.dart';
+import '../tour_actions.dart';
+import 'checks.dart';
 import 'stats.dart';
 import 'timeline.dart';
 
@@ -21,7 +23,7 @@ class RootScreen extends StatefulWidget {
   State<RootScreen> createState() => _RootScreenState();
 }
 
-class _RootScreenState extends State<RootScreen> {
+class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
   int _tab = 0;
 
   StreamSubscription<Uri?>? _widgetSub;
@@ -31,8 +33,20 @@ class _RootScreenState extends State<RootScreen> {
     if (uri == null || !mounted) return;
     final tracker = Tracker.instance;
     setState(() => _tab = 0);
+    if (uri.host == 'check') {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChecksScreen()));
+      return;
+    }
     if (tracker.recording && tracker.tour != null) {
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrackingScreen(tour: tracker.tour!)));
+      return;
+    }
+    if (uri.host == 'check') {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChecksScreen()));
+      return;
+    }
+    if (uri.host == 'moto') {
+      await startMotoTour(context);
       return;
     }
     if (uri.host != 'start') return;
@@ -67,7 +81,16 @@ class _RootScreenState extends State<RootScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Widget-Prüfungen aktualisieren, wenn man zur App zurückkommt
+    if (state == AppLifecycleState.resumed) {
+      TourWidget.update(recording: Tracker.instance.recording, tour: Tracker.instance.tour);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _widgetSub?.cancel();
     super.dispose();
   }
@@ -75,6 +98,7 @@ class _RootScreenState extends State<RootScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _widgetSub = HomeWidget.widgetClicked.listen(_fromWidget);
     HomeWidget.initiallyLaunchedFromHomeWidget().then(_fromWidget);
     TourWidget.update(recording: Tracker.instance.recording, tour: Tracker.instance.tour);

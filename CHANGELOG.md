@@ -5,6 +5,13 @@
 - Neuer Shortcode `[unterwegs_galerie ids="…"]` für Beiträge ohne Elementor
 - Weltkarte „Wo ich schon war“: neue Touren bekommen automatisch einen Punkt und eine Kachel
 
+## 2.3.0
+- Widget zeigt Prüfungen: 📍 GPS und 🔋 Hintergrund (grün = bereit, gelb = Handlungsbedarf); Tipp darauf öffnet die Prüfung
+- Neue Seite „Bereit für die Tour?“ mit „Beheben“-Knöpfen (GPS, Standort-Freigabe, Akku-Optimierung, Mitteilungen)
+- Moto-Start: Knopf „🏍 MOTO“ im Widget startet eine Motorrad-Tour und öffnet deine gewählten Apps (z. B. Radio und Blitzer)
+- Moto-Start-Apps in den Einstellungen wählen, sortieren und testen
+- Widget ist jetzt zweizeilig (4×2)
+
 ## 2.2.0
 - Schutz vor Überschreiben: Vor dem Aktualisieren prüft die App, ob der Beitrag in WordPress geändert wurde, und fragt nach (nur Daten aktualisieren / Text aus WordPress holen / überschreiben)
 - Neue Einstellung pro Tour: „Text nur in WordPress bearbeiten“ – danach schickt die App nur noch Tourdaten und Fotos

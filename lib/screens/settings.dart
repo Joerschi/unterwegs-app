@@ -5,6 +5,8 @@ import '../lock.dart';
 import '../steps.dart';
 import '../storage.dart';
 import '../version.dart';
+import 'checks.dart';
+import 'moto_apps.dart';
 import '../wordpress.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -163,6 +165,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Text('Unterwegs', style: Theme.of(context).textTheme.titleMedium),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.fact_check_outlined),
+            title: const Text('Bereit für die Tour? (Prüfung)'),
+            subtitle: const Text('GPS, Standort, Hintergrund, Mitteilungen'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChecksScreen())),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Text('🏍️', style: TextStyle(fontSize: 22)),
+            title: const Text('Moto-Start'),
+            subtitle: const Text('Apps, die mit einer Motorrad-Tour starten (Radio, Blitzer …)'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MotoAppsScreen())),
+          ),
+          const Divider(height: 32),
           Text('Privatsphäre', style: Theme.of(context).textTheme.titleMedium),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
