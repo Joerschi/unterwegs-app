@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.4.2
+- Samsung-Health-Import: Auch Trainings älter als ca. 30 Tage vor der ersten Freigabe lassen sich jetzt importieren (neue Erlaubnis „Vergangene Daten lesen“ in Health Connect)
+- Hinweis mit Knopf „Ältere Daten freigeben“, solange die Erlaubnis fehlt
+
 ## Plugin 1.9.0
 - Beiträge aus der App bekommen unten automatisch den Block „Aktuellste“ (3 neueste Beiträge) und „Kategorien“ – im Stil deiner eigenen Beiträge
 

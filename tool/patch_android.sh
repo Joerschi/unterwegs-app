@@ -27,6 +27,7 @@ if "ACCESS_FINE_LOCATION" not in s:
     <uses-permission android:name="android.permission.health.READ_EXERCISE"/>
     <uses-permission android:name="android.permission.health.READ_DISTANCE"/>
     <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED"/>
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY"/>
 """
     s = re.sub(r'(<manifest[^>]*>)', r'\1' + perms, s, count=1)
     s = re.sub(r'android:label="[^"]*"', 'android:label="Unterwegs"', s, count=1)

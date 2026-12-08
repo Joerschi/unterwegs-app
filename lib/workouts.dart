@@ -74,11 +74,34 @@ class WorkoutService {
       }
       final perms = _types.map((_) => HealthDataAccess.READ).toList();
       final has = await _health.hasPermissions(_types, permissions: perms) ?? false;
-      if (has) return null;
-      final ok = await _health.requestAuthorization(_types, permissions: perms);
-      return ok ? null : 'Zugriff auf Trainings wurde nicht erlaubt.';
+      if (!has) {
+        final ok = await _health.requestAuthorization(_types, permissions: perms);
+        if (!ok) return 'Zugriff auf Trainings wurde nicht erlaubt.';
+      }
+      await _ensureHistory();
+      return null;
     } catch (e) {
       return 'Health Connect: $e';
+    }
+  }
+
+  /// Health Connect gibt ohne Zusatzrecht nur Daten ab 30 Tage vor der ersten Erlaubnis heraus.
+  /// Für ältere Trainings braucht es „Vergangene Daten lesen“ (READ_HEALTH_DATA_HISTORY).
+  static Future<void> _ensureHistory() async {
+    try {
+      if (!await _health.isHealthDataHistoryAvailable()) return;
+      if (await _health.isHealthDataHistoryAuthorized()) return;
+      await _health.requestHealthDataHistoryAuthorization();
+    } catch (_) {}
+  }
+
+  /// false = ältere Daten (vor ca. 30 Tagen vor der ersten Erlaubnis) sind gesperrt
+  static Future<bool> historyAllowed() async {
+    try {
+      if (!await _health.isHealthDataHistoryAvailable()) return true;
+      return await _health.isHealthDataHistoryAuthorized();
+    } catch (_) {
+      return true;
     }
   }
 

@@ -27,6 +27,7 @@ class _ImportWorkoutsScreenState extends State<ImportWorkoutsScreen> {
   int _days = 90;
   String? _error;
   bool _busy = false;
+  bool _history = true;
 
   static const _outdoor = {
     'HIKING', 'WALKING', 'RUNNING', 'BIKING', 'MOUNTAIN_BIKING', 'ROCK_CLIMBING', 'SKIING',
@@ -56,10 +57,12 @@ class _ImportWorkoutsScreenState extends State<ImportWorkoutsScreen> {
     }
     try {
       final w = await WorkoutService.load(days: _days);
+      final hist = await WorkoutService.historyAllowed();
       final tours = await TourStore.instance.loadAll();
       if (!mounted) return;
       setState(() {
         _all = w;
+        _history = hist;
         _imported = tours.map((t) => t.importId).whereType<String>().toSet();
         _loading = false;
       });
@@ -143,6 +146,29 @@ class _ImportWorkoutsScreenState extends State<ImportWorkoutsScreen> {
                   ),
                 )
               : Column(children: [
+                  if (!_history && _days > 30)
+                    Card(
+                      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Text('Ältere Trainings sind noch gesperrt',
+                              style: TextStyle(fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 4),
+                          const Text('Health Connect gibt ohne Zusatz-Erlaubnis nur Trainings ab ca. 30 Tage '
+                              'vor deiner ersten Freigabe heraus. Erlaube „Vergangene Daten lesen“, dann '
+                              'kommen auch die älteren.'),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: FilledButton.icon(
+                              onPressed: _load,
+                              icon: const Icon(Icons.history),
+                              label: const Text('Ältere Daten freigeben'),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
                   SwitchListTile(
                     title: const Text('Nur Draussen-Aktivitäten'),
                     subtitle: Text('${list.length} von ${_all.length} Trainings'),
