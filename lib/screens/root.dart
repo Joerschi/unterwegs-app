@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 
+import '../shared_import.dart';
 import '../system.dart';
 
 import '../backup.dart';
@@ -87,6 +88,7 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
     // Widget-Prüfungen aktualisieren, wenn man zur App zurückkommt
     if (state == AppLifecycleState.resumed) {
       TourWidget.update(recording: Tracker.instance.recording, tour: Tracker.instance.tour);
+      SharedImport.check(context);
     }
   }
 
@@ -112,6 +114,8 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
     });
     TourWidget.update(recording: Tracker.instance.recording, tour: Tracker.instance.tour);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await SharedImport.check(context);
+      if (!mounted) return;
       final rel = await AppVersion.checkForUpdate();
       if (rel != null && mounted) {
         await AppVersion.showUpdateDialog(context, rel);

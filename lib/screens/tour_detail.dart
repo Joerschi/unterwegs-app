@@ -61,9 +61,10 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('Strecke hinzufügen?'),
-        content: const Text('Samsung Health gibt die GPS-Strecke nicht an andere Apps weiter – '
-            'nur Distanz, Zeit und Kalorien. Wähle die GPX-Datei dieses Trainings, dann gibt es '
-            'Karte und Höhenprofil.'),
+        content: const Text('Samsung Health gibt die GPS-Strecke nicht automatisch weiter – nur Distanz, '
+            'Zeit und Kalorien.\n\nAm einfachsten: In Samsung Health beim Training ⋮ → Teilen bzw. '
+            'GPX exportieren → „Unterwegs“ wählen. Die Strecke landet dann automatisch bei dieser Tour.\n\n'
+            'Oder hier eine schon gespeicherte GPX-Datei wählen.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Später')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('GPX wählen')),
@@ -402,7 +403,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
       }
     });
     TourStore.instance.save(t);
-    _showInstagram();
+    _snack('Text vorgeschlagen ✓ – Instagram-Text gibt es über den Knopf „Instagram-Text“');
   }
 
   Future<void> _showInstagram() async {

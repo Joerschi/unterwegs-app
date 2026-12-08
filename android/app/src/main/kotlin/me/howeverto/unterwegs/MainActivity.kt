@@ -30,6 +30,12 @@ class MainActivity : AudioServiceFragmentActivity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         healthRoutes // anlegen
         super.onCreate(savedInstanceState)
+        SharedFiles.handle(this, intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        SharedFiles.handle(this, intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -40,6 +46,7 @@ class MainActivity : AudioServiceFragmentActivity() {
                 try {
                     when (call.method) {
                         "checks" -> result.success(SystemChecks.read(this))
+                        "takeShared" -> result.success(SharedFiles.take())
                         // Wurde die App frisch über das Widget geöffnet – oder nur aus „Zuletzt verwendet“
                         // wiederhergestellt? Dann darf der alte Widget-Klick nicht nochmals eine Tour starten.
                         "freshLaunch" -> result.success(

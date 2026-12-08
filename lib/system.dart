@@ -53,6 +53,15 @@ class SystemService {
     }
   }
 
+  /// Über „Teilen → Unterwegs“ empfangene Dateien (Pfade im Cache), einmalig abholen
+  static Future<List<String>> takeShared() async {
+    try {
+      return ((await _ch.invokeMethod<List<dynamic>>('takeShared')) ?? []).cast<String>();
+    } catch (_) {
+      return [];
+    }
+  }
+
   /// true = App wurde gerade bewusst geöffnet (nicht aus „Zuletzt verwendet“ wiederhergestellt)
   static Future<bool> freshLaunch() async {
     try {

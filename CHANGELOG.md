@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.5.0
+- GPX über „Teilen → Unterwegs“: aus Samsung Health (oder jeder anderen App) die GPX-Datei direkt an die App schicken – sie wird automatisch der passenden Tour (gleiche Zeit) zugeordnet, sonst als neue Tour angelegt
+- Texte vorschlagen öffnet nicht mehr automatisch das Instagram-Fenster (Knopf „Instagram-Text“ bleibt)
+
 ## 2.4.5
 - Nach dem Übernehmen eines Samsung-Health-Trainings ohne Strecke fragt die App direkt nach der GPX-Datei – danach erscheinen Karte und Höhenprofil sofort
 - Bestätigung mit Distanz und Aufstieg, wenn eine GPX-Datei übernommen wurde
