@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.8.0
+- Headset: Sobald sich das gewählte Bluetooth-Headset (z. B. im Helm) verbindet, startet das Radio oder die Motorrad-Tour (Einstellungen → Moto-Start). Ist die App geschlossen, erscheint eine Benachrichtigung mit „▶ Radio“ / „🏍 Moto-Tour“
+- Headset getrennt → Radio stoppt (spielt nicht aus dem Handy-Lautsprecher weiter)
+
 ## 2.7.0 (Durchsicht)
 - Schneller: Tagebuch lädt nur noch geänderte Touren neu, Tour-Statistiken werden zwischengespeichert (flüssiger bei vielen/langen Touren und während der Aufzeichnung)
 - Upload: Fotos werden für die Webseite auf max. 2000 px verkleinert (im Hintergrund) – deutlich schnellerer Upload; eine Verbindung für alle Anfragen

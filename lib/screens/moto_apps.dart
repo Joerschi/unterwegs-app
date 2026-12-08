@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../home_widget_sync.dart';
+import '../bt.dart';
 import '../radio.dart';
 import '../system.dart';
 import '../tracker.dart';
@@ -21,6 +22,9 @@ class _MotoAppsScreenState extends State<MotoAppsScreen> {
   bool _radio = false;
   String _station = 'live', _quality = 'mp3-192';
   final _url = TextEditingController();
+  String? _btDev, _btName;
+  String _btAction = 'radio';
+  List<Map<String, String>> _bonded = [];
 
   @override
   void initState() {
@@ -40,6 +44,17 @@ class _MotoAppsScreenState extends State<MotoAppsScreen> {
         _station = st;
         _quality = q;
         _url.text = u;
+      });
+    }();
+    () async {
+      final d = await BtHeadset.device(), n = await BtHeadset.deviceName(), a = await BtHeadset.action();
+      final list = await BtHeadset.permission() ? await BtHeadset.bonded() : <Map<String, String>>[];
+      if (!mounted) return;
+      setState(() {
+        _btDev = d;
+        _btName = n;
+        _btAction = a;
+        _bonded = list;
       });
     }();
     SystemService.apps().then((v) {
@@ -150,6 +165,81 @@ class _MotoAppsScreenState extends State<MotoAppsScreen> {
     );
   }
 
+  Future<void> _loadBonded() async {
+    final ok = await BtHeadset.permission();
+    if (!ok) {
+      // Android fragt jetzt nach „Geräte in der Nähe“ – danach nochmals laden
+      await Future<void>.delayed(const Duration(seconds: 2));
+    }
+    final list = await BtHeadset.bonded();
+    if (!mounted) return;
+    setState(() => _bonded = list);
+    if (list.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Keine Geräte gefunden – bitte „Geräte in der Nähe“ erlauben und Bluetooth einschalten.')));
+    }
+  }
+
+  Widget _btCard() {
+    final items = <DropdownMenuItem<String>>[
+      const DropdownMenuItem(value: '', child: Text('Aus')),
+      for (final d in _bonded) DropdownMenuItem(value: d['address'], child: Text(d['name'] ?? '')),
+      if (_btDev != null && !_bonded.any((d) => d['address'] == _btDev))
+        DropdownMenuItem(value: _btDev, child: Text(_btName ?? _btDev!)),
+    ];
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [
+            Icon(Icons.headset_mic),
+            SizedBox(width: 10),
+            Expanded(child: Text('Headset verbunden → starten', style: TextStyle(fontWeight: FontWeight.w600))),
+          ]),
+          const SizedBox(height: 4),
+          const Text('Sobald sich dein Helm-Headset verbindet, startet das Radio bzw. die Motorrad-Tour. '
+              'Ist die App geschlossen, kommt eine Benachrichtigung zum Antippen.',
+              style: TextStyle(fontSize: 12)),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                initialValue: _btDev ?? '',
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Gerät', isDense: true),
+                items: items,
+                onChanged: (v) {
+                  final name = _bonded.where((d) => d['address'] == v).map((d) => d['name']).firstOrNull;
+                  setState(() {
+                    _btDev = (v == null || v.isEmpty) ? null : v;
+                    _btName = name;
+                  });
+                  BtHeadset.setDevice(_btDev, name);
+                },
+              ),
+            ),
+            IconButton(tooltip: 'Geräte laden', onPressed: _loadBonded, icon: const Icon(Icons.refresh)),
+          ]),
+          if (_btDev != null) ...[
+            const SizedBox(height: 8),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'radio', label: Text('Radio'), icon: Icon(Icons.radio)),
+                ButtonSegment(value: 'moto', label: Text('Moto-Tour'), icon: Icon(Icons.two_wheeler)),
+              ],
+              selected: {_btAction},
+              onSelectionChanged: (v) {
+                setState(() => _btAction = v.first);
+                BtHeadset.setAction(v.first);
+              },
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+
   bool _isSel(String p) => _selected.any((a) => a['package'] == p);
 
   @override
@@ -171,6 +261,7 @@ class _MotoAppsScreenState extends State<MotoAppsScreen> {
                 'oder „Motorrad-Tour starten“ in der App. Die zuletzt gewählte App liegt danach oben.'),
             const SizedBox(height: 10),
             _radioCard(),
+            _btCard(),
             const Text('Weitere Apps', style: TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(height: 4),
             if (_selected.isEmpty)

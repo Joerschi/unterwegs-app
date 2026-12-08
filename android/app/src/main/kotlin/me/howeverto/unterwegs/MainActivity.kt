@@ -33,6 +33,11 @@ class MainActivity : AudioServiceFragmentActivity() {
         SharedFiles.handle(this, intent)
     }
 
+    override fun onDestroy() {
+        BtHeadset.channel = null
+        super.onDestroy()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         SharedFiles.handle(this, intent)
@@ -41,12 +46,22 @@ class MainActivity : AudioServiceFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         healthRoutes.attach(flutterEngine.dartExecutor.binaryMessenger)
+        BtHeadset.channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "unterwegs/bt")
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "unterwegs/system")
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
                         "checks" -> result.success(SystemChecks.read(this))
                         "takeShared" -> result.success(SharedFiles.take())
+                        "btDevices" -> result.success(BtHeadset.bonded(this))
+                        "btPermission" -> {
+                            if (BtHeadset.hasPermission(this)) {
+                                result.success(true)
+                            } else {
+                                requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_CONNECT), 5150)
+                                result.success(false)
+                            }
+                        }
                         // Wurde die App frisch über das Widget geöffnet – oder nur aus „Zuletzt verwendet“
                         // wiederhergestellt? Dann darf der alte Widget-Klick nicht nochmals eine Tour starten.
                         "freshLaunch" -> result.success(

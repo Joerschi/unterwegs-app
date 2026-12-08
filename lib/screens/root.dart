@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 
+import '../bt.dart';
+import '../radio.dart';
 import '../shared_import.dart';
 import '../system.dart';
 
@@ -40,7 +42,14 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChecksScreen()));
       return;
     }
+    if (uri.host == 'radio') {
+      // aus der Headset-Benachrichtigung: nur das Radio starten
+      UwRadio.instance.play();
+      return;
+    }
     if (tracker.recording && tracker.tour != null) {
+      if (uri.host == 'moto' && await UwRadio.enabled() && !UwRadio.instance.active) UwRadio.instance.play();
+      if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrackingScreen(tour: tracker.tour!)));
       return;
     }
@@ -104,6 +113,16 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _widgetSub = HomeWidget.widgetClicked.listen(_fromWidget);
+    // Headset verbunden, während die App läuft → direkt ausführen
+    BtHeadset.events.setMethodCallHandler((call) async {
+      if (call.method == 'connected') {
+        await _fromWidget(Uri.parse(call.arguments == 'moto' ? 'unterwegs://moto' : 'unterwegs://radio'));
+      } else if (call.method == 'disconnected') {
+        // Headset weg → Radio aus (sonst plärrt es aus dem Handy-Lautsprecher)
+        if (UwRadio.instance.active) await UwRadio.instance.stop();
+      }
+      return null;
+    });
     HomeWidget.initiallyLaunchedFromHomeWidget().then((uri) async {
       if (uri == null) return;
       // Nur ausführen, wenn wirklich gerade aufs Widget getippt wurde – nicht wenn Android

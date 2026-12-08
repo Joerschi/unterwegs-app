@@ -150,6 +150,7 @@ dependencies {
     implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("androidx.core:core-ktx:1.13.1")
 }
 GR
 
@@ -183,5 +184,26 @@ F = """
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>"""
 if "unterwegs-share" not in s:
     s = s.replace('\n            <intent-filter>\n                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>', F, 1)
+open(p, "w", encoding="utf-8").write(s)
+PY
+
+# --- Bluetooth-Headset ---
+python3 - "$M" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+if "unterwegs-bt" not in s:
+    s = s.replace('\n        <receiver android:name=".TourWidgetProvider"', """
+        <!-- unterwegs-bt: Headset verbunden → Radio/Tour -->
+        <receiver android:name=".BtReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED"/>
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:name=".TourWidgetProvider"""", 1)
+    s = s.replace('<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>', """<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>""", 1)
 open(p, "w", encoding="utf-8").write(s)
 PY
