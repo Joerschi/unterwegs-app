@@ -8,6 +8,7 @@ import '../format.dart';
 import '../gpx.dart';
 import '../models.dart';
 import '../storage.dart';
+import 'tour_detail.dart';
 import '../workouts.dart';
 
 /// Übernimmt Trainings aus Samsung Health (über Health Connect) ins Touren-Tagebuch.
@@ -21,6 +22,7 @@ class ImportWorkoutsScreen extends StatefulWidget {
 class _ImportWorkoutsScreenState extends State<ImportWorkoutsScreen> {
   List<Workout> _all = [];
   Set<String> _imported = {};
+  Map<String, Tour> _byImport = {};
   final Set<String> _selected = {};
   bool _loading = true;
   bool _onlyOutdoor = true;
@@ -64,6 +66,7 @@ class _ImportWorkoutsScreenState extends State<ImportWorkoutsScreen> {
         _all = w;
         _history = hist;
         _imported = tours.map((t) => t.importId).whereType<String>().toSet();
+        _byImport = {for (final t in tours) if (t.importId != null) t.importId!: t};
         _loading = false;
       });
     } catch (e) {
@@ -82,12 +85,26 @@ class _ImportWorkoutsScreenState extends State<ImportWorkoutsScreen> {
   Future<void> _import() async {
     setState(() => _busy = true);
     var n = 0;
+    Tour? last;
     for (final w in _all.where((w) => _selected.contains(w.id))) {
       final steps = w.steps ?? await WorkoutService.stepsBetween(w.start, w.end);
-      await TourStore.instance.save(WorkoutService.toTour(w, steps: steps));
+      last = WorkoutService.toTour(w, steps: steps);
+      await TourStore.instance.save(last);
       n++;
     }
     if (!mounted) return;
+    // Ein Training → direkt weiter zur Tour (Text schreiben, Fotos, Beitrag erstellen)
+    if (n == 1 && last != null) {
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => TourDetailScreen(tour: last!)));
+      return;
+    }
+    // Mehrere → zurück ins Tagebuch, dort sind sie jetzt drin
+    if (n > 1) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('$n Trainings ins Touren-Tagebuch übernommen – tippe eine Tour an, um den Beitrag zu erstellen')));
+      Navigator.of(context).pop();
+      return;
+    }
     setState(() {
       _busy = false;
       _imported.addAll(_selected);
@@ -125,7 +142,7 @@ class _ImportWorkoutsScreenState extends State<ImportWorkoutsScreen> {
           : FloatingActionButton.extended(
               onPressed: _busy ? null : _import,
               icon: const Icon(Icons.download),
-              label: Text('${_selected.length} übernehmen'),
+              label: Text(_selected.length == 1 ? 'Übernehmen & weiter' : '${_selected.length} übernehmen'),
             ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -193,6 +210,24 @@ class _ImportWorkoutsScreenState extends State<ImportWorkoutsScreen> {
                             itemBuilder: (_, i) {
                               final w = list[i];
                               final done = _imported.contains(w.id);
+                              if (done) {
+                                // schon übernommen → antippen öffnet die Tour
+                                return ListTile(
+                                  leading: const Icon(Icons.check_circle, color: Colors.green),
+                                  title: Text('${w.label} · ${fmtDate(w.start)}'),
+                                  subtitle: const Text('Schon im Tagebuch – antippen zum Öffnen'),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: () async {
+                                    final t = _byImport[w.id] ??
+                                        (await TourStore.instance.loadAll())
+                                            .where((x) => x.importId == w.id)
+                                            .firstOrNull;
+                                    if (t == null || !context.mounted) return;
+                                    Navigator.of(context).pushReplacement(
+                                        MaterialPageRoute(builder: (_) => TourDetailScreen(tour: t)));
+                                  },
+                                );
+                              }
                               return CheckboxListTile(
                                 value: done || _selected.contains(w.id),
                                 onChanged: done

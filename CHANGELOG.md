@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.3
+- Samsung-Health-Training übernehmen: Bei einem Training geht es jetzt direkt weiter zur Tour (Text, Fotos, Beitrag erstellen) – vorher blieb man in der Liste hängen
+- Schon übernommene Trainings sind antippbar und öffnen ihre Tour
+- Mehrere Trainings: zurück ins Tagebuch mit Hinweis
+
 ## 2.4.2
 - Samsung-Health-Import: Auch Trainings älter als ca. 30 Tage vor der ersten Freigabe lassen sich jetzt importieren (neue Erlaubnis „Vergangene Daten lesen“ in Health Connect)
 - Hinweis mit Knopf „Ältere Daten freigeben“, solange die Erlaubnis fehlt
