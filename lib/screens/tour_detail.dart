@@ -22,7 +22,9 @@ import '../tour_actions.dart';
 
 class TourDetailScreen extends StatefulWidget {
   final Tour tour;
-  const TourDetailScreen({super.key, required this.tour});
+  /// direkt nach dem Übernehmen eines Trainings ohne Strecke: GPX-Auswahl anbieten
+  final bool askGpx;
+  const TourDetailScreen({super.key, required this.tour, this.askGpx = false});
 
   @override
   State<TourDetailScreen> createState() => _TourDetailScreenState();
@@ -40,7 +42,10 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
   void initState() {
     super.initState();
     final st = widget.tour.stats;
-    if (widget.tour.importSteps != null) {
+    if (widget.askGpx && !widget.tour.hasTrack) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _askForGpx());
+    }
+    if (widget.tour.importSteps != null && widget.tour.importSteps! > 0) {
       _steps = widget.tour.importSteps;
     } else if (st.start != null && st.end != null) {
       StepsService.between(st.start!, st.end!).then((v) {
@@ -50,6 +55,23 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
   }
 
   Tour get t => widget.tour;
+
+  Future<void> _askForGpx() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Strecke hinzufügen?'),
+        content: const Text('Samsung Health gibt die GPS-Strecke nicht an andere Apps weiter – '
+            'nur Distanz, Zeit und Kalorien. Wähle die GPX-Datei dieses Trainings, dann gibt es '
+            'Karte und Höhenprofil.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Später')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('GPX wählen')),
+        ],
+      ),
+    );
+    if (ok == true && mounted) await _addGpx();
+  }
 
   @override
   void dispose() {
@@ -317,9 +339,11 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
     await applyWorkout(t, w);
     if (!mounted) return;
     setState(() => _steps = t.importSteps ?? _steps);
-    _snack(t.hasTrack
-        ? 'Daten und GPS-Strecke aus Samsung Health übernommen'
-        : 'Daten übernommen – das Training hat keine GPS-Strecke. Über ⋮ → GPX-Datei hinzufügen.');
+    if (t.hasTrack) {
+      _snack('Daten und GPS-Strecke aus Samsung Health übernommen');
+    } else {
+      await _askForGpx();
+    }
   }
 
   Future<void> _addGpx() async {
@@ -339,7 +363,9 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
       await ElevationService.correct(t);
     } catch (_) {}
     await TourStore.instance.save(t);
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _snack('Strecke übernommen: ${fmtDistance(t.stats.distance)} · ↑ ${t.stats.ascent.round()} m');
   }
 
   Future<void> _generate() async {
@@ -480,7 +506,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                   '↑ ${st.ascent.round()} m',
                   '⏱ ${fmtHours(st.moving)}',
                   if (t.difficulty.isNotEmpty) t.difficulty,
-                  if (_steps != null) '👣 $_steps',
+                  if (_steps != null && _steps! > 0) '👣 $_steps',
                 ],
                 photos: t.photos.map((p) => File(p.path)).toList(),
                 text: t.text,
@@ -506,8 +532,8 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                   Text(t.source.isNotEmpty ? 'Aus ${t.source} übernommen' : 'Keine GPS-Strecke',
                       style: Theme.of(context).textTheme.titleSmall),
                   const SizedBox(height: 4),
-                  const Text('Die Strecke fehlt noch. Lade eine GPX-Datei (z. B. aus dem '
-                      'Samsung-Health-Datenexport, Komoot oder Strava), dann gibt es Karte und Höhenprofil.'),
+                  const Text('Die Strecke fehlt noch – Samsung Health gibt sie nicht an andere Apps weiter. '
+                      'Lade die GPX-Datei (Samsung Health, Relive, Komoot, Strava), dann gibt es Karte und Höhenprofil.'),
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: _addGpx,
@@ -532,8 +558,9 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                     if (t.importCalories != null && t.importCalories! > 0)
                       _chip(Icons.local_fire_department_outlined, '${t.importCalories} kcal'),
                     _chip(Icons.schedule, fmtHours(st.moving), tip: 'Gehzeit'),
-                    _chip(Icons.timer_outlined, fmtHours(st.duration), tip: 'Gesamtzeit'),
-                    if (_steps != null) _chip(Icons.directions_walk, '$_steps Schritte'),
+                    if (fmtHours(st.duration) != fmtHours(st.moving))
+                      _chip(Icons.timer_outlined, fmtHours(st.duration), tip: 'Gesamtzeit'),
+                    if (_steps != null && _steps! > 0) _chip(Icons.directions_walk, '$_steps Schritte'),
                     if (t.hasTrack) _chip(Icons.landscape, '${fmtMeters(st.minEle)} – ${fmtMeters(st.maxEle)}'),
                   ],
                 ),

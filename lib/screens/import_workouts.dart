@@ -99,7 +99,9 @@ class _ImportWorkoutsScreenState extends State<ImportWorkoutsScreen> {
     if (!mounted) return;
     // Ein Training → direkt weiter zur Tour (Text schreiben, Fotos, Beitrag erstellen)
     if (n == 1 && last != null) {
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => TourDetailScreen(tour: last!)));
+      final tour = last;
+      Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => TourDetailScreen(tour: tour, askGpx: !tour.hasTrack)));
       return;
     }
     // Mehrere → zurück ins Tagebuch, dort sind sie jetzt drin

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.4.5
+- Nach dem Übernehmen eines Samsung-Health-Trainings ohne Strecke fragt die App direkt nach der GPX-Datei – danach erscheinen Karte und Höhenprofil sofort
+- Bestätigung mit Distanz und Aufstieg, wenn eine GPX-Datei übernommen wurde
+- „0 Schritte“ wird nicht mehr angezeigt; Gesamtzeit nur, wenn sie von der Gehzeit abweicht
+
 ## 2.4.4
 - Samsung-Health-Trainings bringen jetzt ihre GPS-Strecke mit (Health Connect, beim ersten Mal fragt Android nach der Freigabe) – inkl. Höhenkorrektur swisstopo
 - Fehlende Distanz/Kalorien werden aus den Einzelmessungen während des Trainings ergänzt
