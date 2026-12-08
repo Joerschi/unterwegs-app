@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.6.2
+- Touren ohne Foto erscheinen im Tagebuch als schlanke Zeile statt als grosse Karte
+- Kalender: Tag mit Touren/Einträgen wird gefiltert angezeigt (× zum Aufheben, „Eintrag“ für einen schnellen Tagebuch-Eintrag); leerer Tag öffnet direkt einen neuen Eintrag
+
 ## 2.6.1
 - Fotos sortieren: in der Tour gedrückt halten und ziehen – das erste Foto ist das Beitragsbild, die Reihenfolge gilt auch für die Galerie auf der Webseite (nach „Beitrag aktualisieren“)
 - „Mit Webseite abgleichen“ findet auch Beiträge, die später geschrieben wurden (Suche nach Ortsnamen im Titel, ±60 Tage)

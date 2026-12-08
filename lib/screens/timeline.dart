@@ -53,6 +53,8 @@ class _TimelineScreenState extends State<TimelineScreen> {
   bool _loading = true;
   _Filter _filter = _Filter.all;
   String _query = '';
+  /// über den Kalender gewählter Tag (nur diesen anzeigen)
+  String? _onlyDay;
   bool _searching = false;
 
   @override
@@ -146,6 +148,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
     final q = _query.toLowerCase().trim();
     final out = <_Day>[];
     for (final d in _days) {
+      if (_onlyDay != null && d.key != _onlyDay) continue;
       final tours = d.tours.where((t) {
         switch (_filter) {
           case _Filter.hike:
@@ -212,7 +215,17 @@ class _TimelineScreenState extends State<TimelineScreen> {
       lastDate: DateTime.now(),
       helpText: 'Tag wählen',
     );
-    if (d != null) _openDay(d);
+    if (d == null) return;
+    final key = DiaryEntry.keyFor(d);
+    // Tag mit Touren/Einträgen → nur diesen Tag zeigen; leerer Tag → gleich Eintrag schreiben
+    if (_days.any((x) => x.key == key)) {
+      setState(() {
+        _onlyDay = key;
+        _filter = _Filter.all;
+      });
+    } else {
+      _openDay(d);
+    }
   }
 
   Future<void> _add() async {
@@ -302,7 +315,7 @@ class _TimelineScreenState extends State<TimelineScreen> {
               _query = '';
             }),
           ),
-          IconButton(tooltip: 'Tag wählen', icon: const Icon(Icons.calendar_month_outlined), onPressed: _pickDay),
+          IconButton(tooltip: 'Tag anzeigen', icon: const Icon(Icons.calendar_month_outlined), onPressed: _pickDay),
           PopupMenuButton<String>(
             onSelected: (v) async {
               if (v == 'match') {
@@ -333,7 +346,10 @@ class _TimelineScreenState extends State<TimelineScreen> {
                       emoji: _filterLabels[f]!.$1,
                       label: _filterLabels[f]!.$2,
                       selected: _filter == f,
-                      onTap: () => setState(() => _filter = f),
+                      onTap: () => setState(() {
+                        _filter = f;
+                        _onlyDay = null;
+                      }),
                     )),
                   ),
               ],
@@ -367,8 +383,28 @@ class _TimelineScreenState extends State<TimelineScreen> {
                     ])
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
-                      itemCount: list.length,
-                      itemBuilder: (context, i) {
+                      itemCount: list.length + (_onlyDay != null ? 1 : 0),
+                      itemBuilder: (context, idx) {
+                        if (_onlyDay != null && idx == 0) {
+                          final day = list.first.date;
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Row(children: [
+                              InputChip(
+                                avatar: const Icon(Icons.event, size: 18),
+                                label: Text(fmtLongDate(day)),
+                                onDeleted: () => setState(() => _onlyDay = null),
+                              ),
+                              const Spacer(),
+                              TextButton.icon(
+                                onPressed: () => _openDay(day),
+                                icon: const Icon(Icons.edit_note),
+                                label: const Text('Eintrag'),
+                              ),
+                            ]),
+                          );
+                        }
+                        final i = _onlyDay != null ? idx - 1 : idx;
                         final d = list[i];
                         final showMonth = i == 0 || list[i - 1].key.substring(0, 7) != d.key.substring(0, 7);
                         return Column(
@@ -416,7 +452,7 @@ class _DayCard extends StatelessWidget {
         : null;
     final hasPhoto = photo != null || tourPhoto != null;
     final preview = e.text.trim().isNotEmpty ? e.text.trim().split('\n').first : '';
-    if (day.tours.length == 1 && preview.isEmpty && e.photos.isEmpty) {
+    if (day.tours.length == 1 && preview.isEmpty && e.photos.isEmpty && day.tours.first.photos.isNotEmpty) {
       return _TourHeroCard(tour: day.tours.first, mood: e.mood, onTap: () => onTour(day.tours.first),
           onLong: () => onDeleteTour(day.tours.first));
     }
