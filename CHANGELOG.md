@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.6.3
+- Fotos werden beim Hinzufügen auf max. 2500 px verkleinert (spart grob drei Viertel Speicher, Webseite bekommt ohnehin max. 2000 px)
+- Tagebuch: Galerie-Fotos werden jetzt ebenfalls als Kopie in die App geholt (vorher nur verknüpft) – auch bei älteren Einträgen beim nächsten Öffnen
+
 ## 2.6.2
 - Touren ohne Foto erscheinen im Tagebuch als schlanke Zeile statt als grosse Karte
 - Kalender: Tag mit Touren/Einträgen wird gefiltert angezeigt (× zum Aufheben, „Eintrag“ für einen schnellen Tagebuch-Eintrag); leerer Tag öffnet direkt einen neuen Eintrag

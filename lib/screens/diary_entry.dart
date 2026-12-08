@@ -3,11 +3,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:photo_manager/photo_manager.dart' as pm;
 
 import '../diary.dart';
 import '../format.dart';
 import '../gallery.dart';
 import '../models.dart';
+import '../photos.dart';
 import '../steps.dart';
 import '../storage.dart';
 import '../theme.dart';
@@ -58,6 +60,28 @@ class _DiaryEntryScreenState extends State<DiaryEntryScreen> {
       _tours = tours;
     });
     _loadSteps(ask: false);
+    _copyLinkedPhotos();
+  }
+
+  /// Ältere Einträge haben Galerie-Fotos nur verknüpft – jetzt als Kopie (max. 2500 px)
+  /// in die App holen, damit Verschieben/Löschen in der Galerie nichts mehr ausmacht.
+  Future<void> _copyLinkedPhotos() async {
+    final e = _e;
+    if (e == null) return;
+    var changed = false;
+    for (final p in e.photos.where((p) => p.path == null && p.assetId != null)) {
+      final a = await pm.AssetEntity.fromId(p.assetId!);
+      if (a == null) continue;
+      final path = await importAssetScaled(a, 'diary_${e.day}');
+      if (path != null) {
+        p.path = path;
+        changed = true;
+      }
+    }
+    if (changed) {
+      _save();
+      if (mounted) setState(() {});
+    }
   }
 
   Future<void> _loadSteps({required bool ask}) async {
@@ -98,17 +122,18 @@ class _DiaryEntryScreenState extends State<DiaryEntryScreen> {
     final already = e.photos.map((p) => p.assetId).whereType<String>().toSet();
     final picked = await DayPhotoPicker.show(context, widget.day, already: already);
     if (picked == null || picked.isEmpty) return;
-    setState(() {
-      for (final a in picked) {
-        e.photos.add(DiaryPhoto(assetId: a.id));
-      }
-    });
+    for (final a in picked) {
+      // Kopie (max. 2500 px) in der App – assetId bleibt, damit es nicht doppelt gewählt wird
+      final path = await importAssetScaled(a, 'diary_${e.day}');
+      e.photos.add(DiaryPhoto(assetId: a.id, path: path));
+    }
+    if (mounted) setState(() {});
     _save();
   }
 
   Future<void> _addFromCamera() async {
     final x = await ImagePicker().pickImage(
-        source: ImageSource.camera, maxWidth: 2400, maxHeight: 2400, imageQuality: 85);
+        source: ImageSource.camera, maxWidth: 2500, maxHeight: 2500, imageQuality: 88);
     if (x == null) return;
     final path = await TourStore.instance.importPhoto(x.path, 'diary_${_e!.day}');
     setState(() => _e!.photos.add(DiaryPhoto(path: path)));

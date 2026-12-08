@@ -11,9 +11,9 @@ import 'tracker.dart';
 Future<TourPhoto?> addPhoto(Tour tour, {bool fromGallery = false}) async {
   final picked = await ImagePicker().pickImage(
     source: fromGallery ? ImageSource.gallery : ImageSource.camera,
-    maxWidth: 2400,
-    maxHeight: 2400,
-    imageQuality: 85,
+    maxWidth: 2500,
+    maxHeight: 2500,
+    imageQuality: 88,
   );
   if (picked == null) return null;
   final path = await TourStore.instance.importPhoto(picked.path, tour.id);
@@ -34,14 +34,39 @@ Future<TourPhoto?> addPhoto(Tour tour, {bool fromGallery = false}) async {
   return photo;
 }
 
+/// Längste Seite der Foto-Kopien in der App (Webseite bekommt max. 2000 px)
+const maxPhotoSide = 2500;
+
+/// Galerie-Foto als verkleinerte Kopie (max. 2500 px, JPEG) in den App-Speicher legen.
+/// Kleinere Fotos werden unverändert kopiert.
+Future<String?> importAssetScaled(pm.AssetEntity a, String tourId) async {
+  final w = a.orientatedWidth, h = a.orientatedHeight;
+  if (w > maxPhotoSide || h > maxPhotoSide) {
+    final scale = maxPhotoSide / (w > h ? w : h);
+    final tw = (w * scale).round(), th = (h * scale).round();
+    try {
+      final bytes = await a.thumbnailDataWithSize(
+        pm.ThumbnailSize(tw, th),
+        format: pm.ThumbnailFormat.jpeg,
+        quality: 88,
+      );
+      if (bytes != null && bytes.length > 1000) {
+        return TourStore.instance.savePhotoBytes(bytes, tourId);
+      }
+    } catch (_) {}
+  }
+  final f = await a.file;
+  if (f == null) return null;
+  return TourStore.instance.importPhoto(f.path, tourId);
+}
+
 /// Übernimmt Galerie-Fotos in die Tour – mit Standort aus den Foto-Daten,
 /// sonst dem nächstgelegenen Routenpunkt nach Aufnahmezeit.
 Future<int> addGalleryPhotos(Tour tour, List<pm.AssetEntity> assets) async {
   var n = 0;
   for (final a in assets) {
-    final f = await a.file;
-    if (f == null) continue;
-    final path = await TourStore.instance.importPhoto(f.path, tour.id);
+    final path = await importAssetScaled(a, tour.id);
+    if (path == null) continue;
     final time = a.createDateTime;
     double? lat, lon;
     final loc = await Gallery.location(a);

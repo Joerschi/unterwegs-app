@@ -85,6 +85,13 @@ class TourStore {
   }
 
   /// Kopiert ein Foto in den App-Speicher und gibt den neuen Pfad zurück.
+  Future<String> savePhotoBytes(List<int> bytes, String tourId) async {
+    final d = await _dir('photos');
+    final target = '${d.path}/${tourId}_${DateTime.now().microsecondsSinceEpoch}.jpg';
+    await File(target).writeAsBytes(bytes);
+    return target;
+  }
+
   Future<String> importPhoto(String sourcePath, String tourId) async {
     final d = await _dir('photos');
     final target =
