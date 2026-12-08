@@ -51,7 +51,7 @@ Future<String?> importAssetScaled(pm.AssetEntity a, String tourId) async {
         quality: 88,
       );
       if (bytes != null && bytes.length > 1000) {
-        return TourStore.instance.savePhotoBytes(bytes, tourId);
+        return await TourStore.instance.savePhotoBytes(bytes, tourId);
       }
     } catch (_) {}
   }

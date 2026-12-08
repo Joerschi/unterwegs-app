@@ -275,7 +275,32 @@ class Tour {
     return kmh > 14 ? 'moto' : 'hike';
   }
 
+  // Statistik zwischenspeichern – die Berechnung über tausende Punkte ist teuer und
+  // wird beim Sortieren/Anzeigen sehr oft abgefragt.
+  TourStats? _statsCache;
+  int? _statsKey;
+  int _statsVersion = 0;
+
+  /// nach Änderungen an Punkten (z. B. Höhenkorrektur) aufrufen
+  void invalidateStats() => _statsVersion++;
+
   TourStats get stats {
+    final key = Object.hash(
+      points.length,
+      points.isEmpty ? null : points.first.time,
+      points.isEmpty ? null : points.last.time,
+      importStart,
+      importEnd,
+      importDistance,
+      elevationCorrected,
+      _statsVersion,
+    );
+    if (_statsCache != null && _statsKey == key) return _statsCache!;
+    _statsKey = key;
+    return _statsCache = _computeStats();
+  }
+
+  TourStats _computeStats() {
     if (hasTrack || importStart == null || importEnd == null) {
       return TourStats.compute(points);
     }

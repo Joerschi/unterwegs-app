@@ -45,11 +45,14 @@ class Tracker extends ChangeNotifier {
 
   LocationSettings get _settings => AndroidSettings(
         accuracy: LocationAccuracy.best,
-        distanceFilter: 5,
-        intervalDuration: const Duration(seconds: 3),
-        foregroundNotificationConfig: const ForegroundNotificationConfig(
+        // Motorrad: etwas seltener (spart Akku, Strecke bleibt bei Tempo trotzdem genau)
+        distanceFilter: tour?.mapType == 'moto' ? 15 : 5,
+        intervalDuration: Duration(seconds: tour?.mapType == 'moto' ? 2 : 3),
+        foregroundNotificationConfig: ForegroundNotificationConfig(
           notificationTitle: 'Unterwegs zeichnet auf',
-          notificationText: 'Deine Wanderung wird aufgezeichnet.',
+          notificationText: tour?.mapType == 'moto'
+              ? 'Deine Motorrad-Tour wird aufgezeichnet.'
+              : 'Deine Tour wird aufgezeichnet.',
           enableWakeLock: true,
           setOngoing: true,
         ),

@@ -50,7 +50,7 @@ class Gallery {
     try {
       final ll = await a.latlngAsync();
       if (ll == null) return null;
-      final lat = ll.latitude ?? 0, lon = ll.longitude ?? 0;
+      final lat = ll.latitude, lon = ll.longitude;
       if (lat == 0 && lon == 0) return null;
       return (lat, lon);
     } catch (_) {

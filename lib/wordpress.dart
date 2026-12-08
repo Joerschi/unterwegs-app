@@ -1,8 +1,10 @@
+import 'dart:isolate';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
+import 'package:image/image.dart' as img;
 
 import 'models.dart';
 import 'storage.dart';
@@ -51,6 +53,9 @@ class WpClient {
   final WpSettings s;
   WpClient(this.s);
 
+  /// eine Verbindung für alle Anfragen (Keep-Alive) – spürbar schneller bei Fotos, Tags usw.
+  static final http.Client _http = http.Client();
+
   String get _base => s.siteUrl.trim().replaceAll(RegExp(r'/+$'), '');
 
   // ?rest_route= funktioniert auch ohne „schöne“ Permalinks
@@ -88,7 +93,7 @@ class WpClient {
 
   /// Prüft die Verbindung und gibt den Anzeigenamen zurück.
   Future<String> me() async {
-    final r = await http
+    final r = await _http
         .get(_u('/wp/v2/users/me', {'context': 'edit'}), headers: _auth)
         .timeout(const Duration(seconds: 20));
     if (r.statusCode != 200) _fail(r);
@@ -96,9 +101,34 @@ class WpClient {
     return (j['name'] as String?) ?? s.user;
   }
 
+  /// Für die Webseite auf max. 2000 px verkleinern (schnellerer Upload, weniger Speicher auf dem Server).
+  /// Läuft im Hintergrund-Isolate, damit die App flüssig bleibt.
+  static Future<List<int>> _webBytes(String path) async {
+    final raw = await File(path).readAsBytes();
+    try {
+      return await Isolate.run(() {
+        final im = img.decodeImage(raw);
+        if (im == null) return raw;
+        final turned = (im.exif.imageIfd.orientation ?? 1) != 1;
+        if (math.max(im.width, im.height) <= 2000 && !turned) return raw;
+        final o = turned ? img.bakeOrientation(im) : im;
+        final long = math.max(o.width, o.height);
+        final r = long > 2000
+            ? img.copyResize(o,
+                width: o.width >= o.height ? 2000 : null,
+                height: o.height > o.width ? 2000 : null,
+                interpolation: img.Interpolation.average)
+            : o;
+        return img.encodeJpg(r, quality: 86);
+      });
+    } catch (_) {
+      return raw;
+    }
+  }
+
   Future<(int, String)> uploadPhoto(TourPhoto p, String filename) async {
-    final bytes = await File(p.path).readAsBytes();
-    final r = await http
+    final bytes = await _webBytes(p.path);
+    final r = await _http
         .post(
           _u('/wp/v2/media'),
           headers: {
@@ -114,11 +144,15 @@ class WpClient {
     final id = j['id'] as int;
     final url = (j['source_url'] as String?) ?? '';
     if (p.caption.trim().isNotEmpty) {
-      await http.post(
-        _u('/wp/v2/media/$id'),
-        headers: {..._auth, 'Content-Type': 'application/json'},
-        body: jsonEncode({'caption': p.caption.trim(), 'alt_text': p.caption.trim()}),
-      );
+      try {
+        await _http
+            .post(
+              _u('/wp/v2/media/$id'),
+              headers: {..._auth, 'Content-Type': 'application/json'},
+              body: jsonEncode({'caption': p.caption.trim(), 'alt_text': p.caption.trim()}),
+            )
+            .timeout(const Duration(seconds: 30));
+      } catch (_) {}
     }
     return (id, url);
   }
@@ -185,7 +219,7 @@ class WpClient {
     };
     final route =
         t.wpPostId == null ? '/wp/v2/posts' : '/wp/v2/posts/${t.wpPostId}';
-    final r = await http
+    final r = await _http
         .post(
           _u(route),
           headers: {..._auth, 'Content-Type': 'application/json'},
@@ -219,7 +253,7 @@ class WpClient {
         if (t.difficulty.isNotEmpty) 'unterwegs_difficulty': t.difficulty,
       },
     };
-    final r = await http
+    final r = await _http
         .post(_u('/wp/v2/posts/$postId'), headers: {..._auth, 'Content-Type': 'application/json'}, body: jsonEncode(body))
         .timeout(const Duration(minutes: 1));
     if (r.statusCode != 200) _fail(r);
@@ -233,7 +267,7 @@ class WpClient {
 
   /// Aktueller Stand eines Beitrags (für den Änderungs-Check)
   Future<WpRaw> fetchRaw(int id) async {
-    final r = await http
+    final r = await _http
         .get(_u('/wp/v2/posts/$id', {'context': 'edit', '_fields': 'id,title,content,modified_gmt,status'}),
             headers: _auth)
         .timeout(const Duration(seconds: 30));
@@ -269,7 +303,7 @@ class WpClient {
   Future<List<WpPost>> searchPosts(String q) => _posts({'search': q, 'per_page': '20'});
 
   Future<List<WpPost>> _posts(Map<String, String> q) async {
-    final r = await http
+    final r = await _http
         .get(
           _u('/wp/v2/posts', {
             ...q,
@@ -290,7 +324,7 @@ class WpClient {
     final out = <int, String>{};
     for (var i = 0; i < ids.length; i += 50) {
       final chunk = ids.sublist(i, math.min(i + 50, ids.length));
-      final r = await http
+      final r = await _http
           .get(
             _u('/wp/v2/posts', {
               'include': chunk.join(','),
@@ -317,7 +351,7 @@ class WpClient {
 
   /// Beitrag in den Papierkorb legen
   Future<void> trashPost(int id) async {
-    final r = await http
+    final r = await _http
         .post(_u('/wp/v2/posts/$id', {'_method': 'DELETE'}), headers: _auth)
         .timeout(const Duration(seconds: 30));
     if (r.statusCode != 200 && r.statusCode != 410) _fail(r);
@@ -329,7 +363,7 @@ class WpClient {
     final out = <int>[];
     for (final name in names.take(10)) {
       try {
-        final r = await http
+        final r = await _http
             .get(_u('/wp/v2/tags', {'search': name, 'per_page': '20', '_fields': 'id,name'}), headers: _auth)
             .timeout(const Duration(seconds: 20));
         int? id;
@@ -340,7 +374,7 @@ class WpClient {
           }
         }
         if (id == null) {
-          final c = await http
+          final c = await _http
               .post(_u('/wp/v2/tags'),
                   headers: {..._auth, 'Content-Type': 'application/json'}, body: jsonEncode({'name': name}))
               .timeout(const Duration(seconds: 20));
@@ -375,7 +409,7 @@ class WpClient {
       slugs.add('schweiz');
     }
     try {
-      final r = await http
+      final r = await _http
           .get(_u('/wp/v2/categories', {'slug': slugs.join(','), '_fields': 'id,slug'}), headers: _auth)
           .timeout(const Duration(seconds: 20));
       if (r.statusCode != 200) return [];

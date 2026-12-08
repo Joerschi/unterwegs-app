@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Unterwegs – Touren
  * Description: Zeigt Touren aus der Unterwegs-App an: Karte (swisstopo), Höhenprofil, Tour-Steckbrief, Fotos und GPX-Download. Trägt alle Touren automatisch in beide Karten auf der Startseite ein und zeigt die Bildergalerien aller Beiträge im Unterwegs-Stil. Shortcode: [unterwegs_tour]
- * Version: 1.9.0
+ * Version: 1.9.1
  * Author: howeverto.me
  * License: GPLv2 or later
  * Text Domain: unterwegs-touren
@@ -12,7 +12,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('UNTERWEGS_VERSION', '1.9.0');
+define('UNTERWEGS_VERSION', '1.9.1');
 
 /* ------------------------------------------------------------------ *
  * 1. Felder, die die App über die REST-API befüllt
@@ -546,7 +546,8 @@ function unterwegs_map_data() {
     return $out;
 }
 
-add_action('save_post', function () {
+add_action('save_post', function ($post_id) {
+    if (wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) return;
     delete_transient('unterwegs_map_data');
 });
 add_action('deleted_post', function () {
@@ -558,7 +559,10 @@ add_action('rest_api_init', function () {
         'methods'             => 'GET',
         'permission_callback' => '__return_true',
         'callback'            => function () {
-            return rest_ensure_response(unterwegs_map_data());
+            $res = rest_ensure_response(unterwegs_map_data());
+            // Browser/Proxy dürfen 10 Minuten zwischenspeichern – Startseite lädt schneller
+            $res->header('Cache-Control', 'public, max-age=600');
+            return $res;
         },
     ]);
 });
@@ -591,7 +595,18 @@ add_action('wp_footer', function () {
       }
       fix();
       document.addEventListener('DOMContentLoaded', function () { fix(); });
-      new MutationObserver(function () { fix(); }).observe(document.documentElement, { childList: true, subtree: true });
+      // gebündelt (höchstens einmal pro Bild), damit Lazy-Load & Co. die Seite nicht ausbremsen
+      var queued = false;
+      new MutationObserver(function (list) {
+        if (queued) return;
+        for (var i = 0; i < list.length; i++) {
+          if (list[i].addedNodes.length) {
+            queued = true;
+            requestAnimationFrame(function () { queued = false; fix(); });
+            return;
+          }
+        }
+      }).observe(document.documentElement, { childList: true, subtree: true });
     })();
     </script>
     <?php

@@ -23,19 +23,34 @@ class TourStore {
     return d;
   }
 
+  /// Zwischenspeicher: nur geänderte Dateien neu einlesen (schnelles Neuladen der Liste,
+  /// auch während einer Aufzeichnung). Gespeicherte Objekte werden direkt übernommen,
+  /// so arbeiten alle Bildschirme mit derselben Tour.
+  final Map<String, (DateTime, Tour)> _cache = {};
+
   Future<List<Tour>> loadAll() async {
     final d = await _dir('tours');
     final tours = <Tour>[];
+    final seen = <String>{};
     await for (final f in d.list()) {
       if (f is File && f.path.endsWith('.json')) {
+        seen.add(f.path);
         try {
-          tours.add(Tour.fromJson(
-              jsonDecode(await f.readAsString()) as Map<String, dynamic>));
+          final m = await f.lastModified();
+          final c = _cache[f.path];
+          if (c != null && c.$1 == m) {
+            tours.add(c.$2);
+            continue;
+          }
+          final t = Tour.fromJson(jsonDecode(await f.readAsString()) as Map<String, dynamic>);
+          _cache[f.path] = (m, t);
+          tours.add(t);
         } catch (_) {
           // defekte Datei überspringen
         }
       }
     }
+    _cache.removeWhere((k, _) => !seen.contains(k));
     tours.sort((a, b) => b.created.compareTo(a.created));
     return tours;
   }
@@ -56,7 +71,11 @@ class TourStore {
       if (await tmp.exists()) await tmp.delete();
       return;
     }
-    await tmp.rename('${d.path}/${t.id}.json');
+    final target = '${d.path}/${t.id}.json';
+    await tmp.rename(target);
+    try {
+      _cache[target] = (await File(target).lastModified(), t);
+    } catch (_) {}
     changes.value++;
   }
 
@@ -66,6 +85,7 @@ class TourStore {
       final d = await _dir('tours');
       final f = File('${d.path}/$id.json');
       if (!await f.exists()) return null;
+      // bewusst frisch von der Platte (für Abgleiche), nicht aus dem Zwischenspeicher
       return Tour.fromJson(jsonDecode(await f.readAsString()) as Map<String, dynamic>);
     } catch (_) {
       return null;

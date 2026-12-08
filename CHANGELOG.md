@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.7.0 (Durchsicht)
+- Schneller: Tagebuch lädt nur noch geänderte Touren neu, Tour-Statistiken werden zwischengespeichert (flüssiger bei vielen/langen Touren und während der Aufzeichnung)
+- Upload: Fotos werden für die Webseite auf max. 2000 px verkleinert (im Hintergrund) – deutlich schnellerer Upload; eine Verbindung für alle Anfragen
+- Ortsnamen: Anfragen an OpenStreetMap nacheinander (max. 1/s) – vorher kamen oft keine Orte zurück, darum waren Texte und Tags oft allgemein
+- Textvorschlag erwähnt Rundtour bzw. Zielort
+- Motorrad-Aufzeichnung: passende Benachrichtigung, GPS-Einstellungen fürs Tempo
+- Kleinere Aufräumarbeiten
+
+## Plugin 1.9.1
+- Lightbox-Fix bremst die Seite nicht mehr (gebündelt statt bei jeder Änderung)
+- Startseiten-Karte: Daten dürfen 10 Min. im Browser zwischengespeichert werden; Revisionen/Autosaves leeren den Karten-Cache nicht mehr
+
 ## 2.6.3
 - Fotos werden beim Hinzufügen auf max. 2500 px verkleinert (spart grob drei Viertel Speicher, Webseite bekommt ohnehin max. 2000 px)
 - Tagebuch: Galerie-Fotos werden jetzt ebenfalls als Kopie in die App geholt (vorher nur verknüpft) – auch bei älteren Einträgen beim nächsten Öffnen

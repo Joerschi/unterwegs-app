@@ -10,15 +10,22 @@ import 'models.dart';
 class Places {
   static final Map<String, String?> _cache = {};
 
+  // Nominatim erlaubt nur 1 Anfrage pro Sekunde – sonst kommen keine Ortsnamen zurück
+  // (und die Texte werden allgemein). Anfragen werden deshalb nacheinander gestellt.
+  static Future<void> _gate = Future.value();
+  static Future<http.Response> _get(Uri u) {
+    final run = _gate.then((_) => http
+        .get(u, headers: {'User-Agent': 'Unterwegs-App (howeverto.me)'}).timeout(const Duration(seconds: 10)));
+    _gate = run.then((_) {}, onError: (_) {}).then((_) => Future.delayed(const Duration(milliseconds: 1100)));
+    return run;
+  }
+
   static Future<String?> name(double lat, double lon, {int zoom = 14}) async {
     final key = '${lat.toStringAsFixed(3)},${lon.toStringAsFixed(3)},$zoom';
     if (_cache.containsKey(key)) return _cache[key];
     try {
-      final r = await http.get(
-        Uri.parse('https://nominatim.openstreetmap.org/reverse'
-            '?format=jsonv2&lat=$lat&lon=$lon&zoom=$zoom&accept-language=de'),
-        headers: {'User-Agent': 'Unterwegs-App (howeverto.me)'},
-      ).timeout(const Duration(seconds: 10));
+      final r = await _get(Uri.parse('https://nominatim.openstreetmap.org/reverse'
+          '?format=jsonv2&lat=$lat&lon=$lon&zoom=$zoom&accept-language=de'));
       if (r.statusCode != 200) return null;
       final j = jsonDecode(r.body) as Map<String, dynamic>;
       final a = (j['address'] as Map<String, dynamic>?) ?? {};
@@ -35,15 +42,16 @@ class Places {
 
   /// Ort im Sinne von Gemeinde/Dorf
   static Future<String?> village(double lat, double lon) async {
+    final key = 'v${lat.toStringAsFixed(3)},${lon.toStringAsFixed(3)}';
+    if (_cache.containsKey(key)) return _cache[key];
     try {
-      final r = await http.get(
-        Uri.parse('https://nominatim.openstreetmap.org/reverse'
-            '?format=jsonv2&lat=$lat&lon=$lon&zoom=12&accept-language=de'),
-        headers: {'User-Agent': 'Unterwegs-App (howeverto.me)'},
-      ).timeout(const Duration(seconds: 10));
+      final r = await _get(Uri.parse('https://nominatim.openstreetmap.org/reverse'
+          '?format=jsonv2&lat=$lat&lon=$lon&zoom=12&accept-language=de'));
       if (r.statusCode != 200) return null;
       final a = ((jsonDecode(r.body) as Map<String, dynamic>)['address'] as Map<String, dynamic>?) ?? {};
-      return (a['village'] ?? a['town'] ?? a['city'] ?? a['municipality']) as String?;
+      final v = (a['village'] ?? a['town'] ?? a['city'] ?? a['municipality']) as String?;
+      _cache[key] = v;
+      return v;
     } catch (_) {
       return null;
     }
@@ -188,6 +196,14 @@ class TextGenerator {
           : up > 300
               ? 'Ein paar Steigungen sind dabei, nichts Wildes, aber genug, um warm zu werden. '
               : 'Es geht meist gemütlich dahin, ideal zum Geniessen. ');
+    }
+    if (roundTrip) {
+      way.write(_pick([
+        'Als Rundtour angelegt, war ich am Ende wieder genau dort, wo alles angefangen hat. ',
+        'Eine schöne Runde – Start und Ziel am gleichen Ort, kein Umweg zurück. ',
+      ]));
+    } else if (end != null && end != start) {
+      way.write('Das Ziel der Strecke war **$end**. ');
     }
     way.write('Reine ${moto ? 'Fahrzeit' : 'Gehzeit'}: rund **$hours**. ');
     if (diffText != null) way.write('Von der Schwierigkeit her ist das $diffText.');

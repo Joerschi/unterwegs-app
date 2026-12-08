@@ -95,6 +95,7 @@ class ElevationService {
       pts[i].ele = a[1] + (b[1] - a[1]) * f;
     }
     tour.elevationCorrected = true;
+    tour.invalidateStats();
     return true;
   }
 

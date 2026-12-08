@@ -111,8 +111,6 @@ class _MassImportScreenState extends State<MassImportScreen> {
     return s;
   }
 
-  void _snack(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
-
   @override
   Widget build(BuildContext context) {
     final added = _items.where((i) => i.state == _State.added).length;
