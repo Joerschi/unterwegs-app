@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.5.1
+- Fehler behoben: Nach dem Hochladen zeigte das Tagebuch einen veralteten Stand der Tour (ohne Titel, Strecke, „privat“). Die Liste lädt sich jetzt bei jeder Änderung automatisch neu
+- Abgleich mit der Webseite liest jede Tour frisch, statt einen alten Stand zurückzuspeichern; bei Verbindungsfehlern wird keine Verknüpfung mehr gelöscht
+- Gelöschtes und erneut übernommenes Training wird wieder korrekt gespeichert
+
 ## 2.5.0
 - GPX über „Teilen → Unterwegs“: aus Samsung Health (oder jeder anderen App) die GPX-Datei direkt an die App schicken – sie wird automatisch der passenden Tour (gleiche Zeit) zugeordnet, sonst als neue Tour angelegt
 - Texte vorschlagen öffnet nicht mehr automatisch das Instagram-Fenster (Knopf „Instagram-Text“ bleibt)

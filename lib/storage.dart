@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +12,9 @@ import 'models.dart';
 class TourStore {
   TourStore._();
   static final instance = TourStore._();
+
+  /// zählt bei jedem Speichern/Löschen hoch – Listen (Tagebuch) laden sich dann neu
+  final changes = ValueNotifier<int>(0);
 
   Future<Directory> _dir(String name) async {
     final base = await getApplicationDocumentsDirectory();
@@ -36,24 +40,41 @@ class TourStore {
     return tours;
   }
 
-  /// gelöschte Touren – ein verspätetes Speichern (z. B. von der laufenden Aufzeichnung)
-  /// darf sie nicht wieder auferstehen lassen
-  final Set<String> _deleted = {};
+  /// gelöschte Tour-Objekte – ein verspätetes Speichern genau dieses Objekts (z. B. von der
+  /// laufenden Aufzeichnung) darf die Tour nicht wieder auferstehen lassen.
+  /// Ein neu angelegtes Objekt mit gleicher ID (Training nochmals übernommen) wird normal gespeichert.
+  final _deleted = Expando<bool>();
+
+  void markDeleted(Tour t) => _deleted[t] = true;
 
   Future<void> save(Tour t) async {
-    if (_deleted.contains(t.id)) return;
+    if (_deleted[t] == true) return;
     final d = await _dir('tours');
     final tmp = File('${d.path}/${t.id}.json.tmp');
     await tmp.writeAsString(jsonEncode(t.toJson()));
-    if (_deleted.contains(t.id)) {
+    if (_deleted[t] == true) {
       if (await tmp.exists()) await tmp.delete();
       return;
     }
     await tmp.rename('${d.path}/${t.id}.json');
+    changes.value++;
+  }
+
+  /// Eine Tour frisch von der Festplatte lesen (null = gibt es nicht mehr)
+  Future<Tour?> load(String id) async {
+    try {
+      final d = await _dir('tours');
+      final f = File('${d.path}/$id.json');
+      if (!await f.exists()) return null;
+      return Tour.fromJson(jsonDecode(await f.readAsString()) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> delete(Tour t) async {
-    _deleted.add(t.id);
+    _deleted[t] = true;
+    changes.value++;
     final d = await _dir('tours');
     final f = File('${d.path}/${t.id}.json');
     if (await f.exists()) await f.delete();

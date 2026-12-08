@@ -293,16 +293,21 @@ class WpClient {
             _u('/wp/v2/posts', {
               'include': chunk.join(','),
               'per_page': '50',
-              'status': 'publish,draft,future,private,trash',
+              'status': 'publish,draft,future,pending,private,trash',
               'context': 'edit',
               '_fields': 'id,status',
             }),
             headers: _auth,
           )
           .timeout(const Duration(seconds: 30));
+      // Antwort fehlerhaft → nichts behaupten (sonst würden Verknüpfungen fälschlich gelöscht)
       if (r.statusCode != 200) continue;
       for (final e in jsonDecode(r.body) as List) {
         out[(e as Map)['id'] as int] = e['status'] as String;
+      }
+      // nur bei gültiger Antwort: nicht gefundene IDs gibt es wirklich nicht mehr
+      for (final id in chunk) {
+        out.putIfAbsent(id, () => 'missing');
       }
     }
     return out;

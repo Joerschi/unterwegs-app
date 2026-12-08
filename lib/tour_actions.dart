@@ -52,7 +52,11 @@ Future<bool> deleteTour(BuildContext context, Tour t) async {
       }
     }
   }
-  if (Tracker.instance.tour?.id == t.id) await Tracker.instance.stop();
+  final tr = Tracker.instance.tour;
+  if (tr != null && tr.id == t.id) {
+    TourStore.instance.markDeleted(tr);
+    await Tracker.instance.stop();
+  }
   await TourStore.instance.delete(t);
   return true;
 }

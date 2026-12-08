@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../diary.dart';
@@ -58,12 +60,26 @@ class _TimelineScreenState extends State<TimelineScreen> {
     super.initState();
     _reload();
     Tracker.instance.addListener(_trackerChanged);
+    TourStore.instance.changes.addListener(_storeChanged);
   }
 
   @override
   void dispose() {
     Tracker.instance.removeListener(_trackerChanged);
+    TourStore.instance.changes.removeListener(_storeChanged);
+    _reloadTimer?.cancel();
     super.dispose();
+  }
+
+  Timer? _reloadTimer;
+
+  /// Eine Tour wurde irgendwo gespeichert/gelöscht → Liste neu laden (gebündelt),
+  /// damit nie ein veralteter Stand angezeigt oder zurückgespeichert wird.
+  void _storeChanged() {
+    _reloadTimer?.cancel();
+    _reloadTimer = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) _reload();
+    });
   }
 
   void _trackerChanged() {
@@ -100,9 +116,13 @@ class _TimelineScreenState extends State<TimelineScreen> {
     if (tours.isEmpty) return;
     try {
       final st = await WpClient(s).statuses(tours.map((t) => t.wpPostId!).toList());
-      for (final t in tours) {
+      for (final old in tours) {
+        // frisch lesen – sonst würde ein veralteter Stand Änderungen überschreiben
+        final t = await TourStore.instance.load(old.id);
+        if (t == null || t.wpPostId != old.wpPostId) continue;
         final v = st[t.wpPostId];
-        if (v == null || v == 'trash') {
+        if (v == null || v == t.wpStatus) continue; // unbekannt oder unverändert
+        if (v == 'missing' || v == 'trash') {
           // Beitrag gibt es nicht mehr
           t.wpPostId = null;
           t.wpLink = null;
