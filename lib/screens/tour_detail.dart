@@ -726,34 +726,53 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                 else
                   SizedBox(
                     height: 96,
-                    child: ListView.separated(
+                    // gedrückt halten und ziehen = Reihenfolge ändern (auch auf der Webseite)
+                    child: ReorderableListView.builder(
                       scrollDirection: Axis.horizontal,
                       itemCount: t.photos.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      proxyDecorator: (child, _, __) => Material(color: Colors.transparent, elevation: 6, child: child),
+                      onReorder: (from, to) {
+                        setState(() {
+                          if (to > from) to--;
+                          final p = t.photos.removeAt(from);
+                          t.photos.insert(to, p);
+                        });
+                        TourStore.instance.save(t);
+                      },
                       itemBuilder: (_, i) {
                         final p = t.photos[i];
-                        return GestureDetector(
-                          onTap: () => _editPhoto(p),
-                          child: Stack(children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Image.file(File(p.path),
-                                  width: 96, height: 96, fit: BoxFit.cover, cacheWidth: 240),
-                            ),
-                            if (i == 0)
-                              const Positioned(
-                                  left: 4,
-                                  top: 4,
-                                  child: Icon(Icons.star, color: Colors.amber, size: 18)),
-                            if (p.caption.isNotEmpty)
-                              const Positioned(
-                                  right: 4,
-                                  bottom: 4,
-                                  child: Icon(Icons.notes, color: Colors.white, size: 18)),
-                          ]),
+                        return Padding(
+                          key: ValueKey(p.path),
+                          padding: const EdgeInsets.only(right: 8),
+                          child: GestureDetector(
+                            onTap: () => _editPhoto(p),
+                            child: Stack(children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image.file(File(p.path),
+                                    width: 96, height: 96, fit: BoxFit.cover, cacheWidth: 240),
+                              ),
+                              if (i == 0)
+                                const Positioned(
+                                    left: 4,
+                                    top: 4,
+                                    child: Icon(Icons.star, color: Colors.amber, size: 18)),
+                              if (p.caption.isNotEmpty)
+                                const Positioned(
+                                    right: 4,
+                                    bottom: 4,
+                                    child: Icon(Icons.notes, color: Colors.white, size: 18)),
+                            ]),
+                          ),
                         );
                       },
                     ),
+                  ),
+                if (t.photos.length > 1)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('Gedrückt halten und ziehen zum Sortieren – ⭐ erstes Foto = Beitragsbild',
+                        style: tt.bodySmall),
                   ),
                 const SizedBox(height: 20),
                 if (!t.isShared && t.wpSuggestId != null)

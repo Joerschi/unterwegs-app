@@ -68,8 +68,24 @@ class _WebsiteMatchScreenState extends State<WebsiteMatchScreen> {
       try {
         final day = t.stats.start ?? t.created;
         final posts = await c.postsAround(day, days: 2);
-        final same = posts.where((p) => p.date.difference(day).inHours.abs() < 36).toList()
+        var same = posts.where((p) => p.date.difference(day).inHours.abs() < 36).toList()
           ..sort((a, b) => a.date.difference(day).abs().compareTo(b.date.difference(day).abs()));
+        // nichts am gleichen Tag (Beitrag später geschrieben)? → nach Ortsnamen im Titel suchen
+        if (same.isEmpty) {
+          final words = t.displayTitle
+              .split(RegExp(r'[\s\-–,.()/]+'))
+              .where((w) => w.length > 3 && !RegExp(r'^(tour|vom|gehen|wandern|wanderung|unterwegs|abendtour|morgen|mittag|abend|\d+)$', caseSensitive: false).hasMatch(w))
+              .toList();
+          for (final w in words.take(2)) {
+            final found = (await c.searchPosts(w))
+                .where((p) => p.date.difference(day).inDays.abs() < 60)
+                .toList();
+            if (found.isNotEmpty) {
+              same = found;
+              break;
+            }
+          }
+        }
         if (same.isNotEmpty) {
           t.wpSuggestId = same.first.id;
           t.wpSuggestTitle = same.first.title;

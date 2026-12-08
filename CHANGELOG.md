@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.6.1
+- Fotos sortieren: in der Tour gedrückt halten und ziehen – das erste Foto ist das Beitragsbild, die Reihenfolge gilt auch für die Galerie auf der Webseite (nach „Beitrag aktualisieren“)
+- „Mit Webseite abgleichen“ findet auch Beiträge, die später geschrieben wurden (Suche nach Ortsnamen im Titel, ±60 Tage)
+
 ## 2.6.0
 - Tags für die Webseite: neues Feld „Tags“ in der Tour; „Texte vorschlagen“ füllt es automatisch (Gipfel/Orte, Wandern/Motorrad/Urlaub, Berge, Schweiz)
 - Beim Hochladen/Aktualisieren werden die Tags gesetzt; fehlende Tags legt die App auf der Webseite an
