@@ -145,6 +145,7 @@ class WpClient {
     // 2. Kategorien und Angaben für Kopf/Info-Leiste
     onStatus?.call('Beitrag wird vorbereitet …');
     final categories = await _categoriesFor(t);
+    final tagIds = dataOnly ? <int>[] : await _tagIds(t.tags);
     final info = await _info(t);
 
     // 3. Beitrag
@@ -157,6 +158,7 @@ class WpClient {
       // neue Beiträge bekommen das Datum der Tour (wichtig bei alten Touren)
       if (t.wpPostId == null) 'date': _wpDate(t.stats.start ?? t.created),
       if (categories.isNotEmpty && !dataOnly) 'categories': categories,
+      if (tagIds.isNotEmpty) 'tags': tagIds,
       if (t.photos.isNotEmpty) 'featured_media': t.photos.first.wpId,
       'meta': {
         'unterwegs_track': jsonEncode(_simplify(t.points)),
@@ -322,6 +324,45 @@ class WpClient {
   }
 
   /// Kategorien wie auf der Webseite: Wanderung / Motorrad Touren / Urlaub (+ Schweiz)
+  /// Tag-Namen → IDs; fehlende Tags werden auf der Webseite angelegt
+  Future<List<int>> _tagIds(List<String> names) async {
+    final out = <int>[];
+    for (final name in names.take(10)) {
+      try {
+        final r = await http
+            .get(_u('/wp/v2/tags', {'search': name, 'per_page': '20', '_fields': 'id,name'}), headers: _auth)
+            .timeout(const Duration(seconds: 20));
+        int? id;
+        if (r.statusCode == 200) {
+          for (final e in jsonDecode(r.body) as List) {
+            final n = _unesc((e as Map)['name'] as String? ?? '');
+            if (n.toLowerCase() == name.toLowerCase()) id = e['id'] as int;
+          }
+        }
+        if (id == null) {
+          final c = await http
+              .post(_u('/wp/v2/tags'),
+                  headers: {..._auth, 'Content-Type': 'application/json'}, body: jsonEncode({'name': name}))
+              .timeout(const Duration(seconds: 20));
+          if (c.statusCode == 200 || c.statusCode == 201) {
+            id = (jsonDecode(c.body) as Map)['id'] as int?;
+          } else if (c.statusCode == 400) {
+            // gibt es schon (z. B. andere Schreibweise) – WordPress nennt die ID
+            id = ((jsonDecode(c.body) as Map)['data'] as Map?)?['term_id'] as int?;
+          }
+        }
+        if (id != null && !out.contains(id)) out.add(id);
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  static String _unesc(String s) => s
+      .replaceAll('&amp;', '&')
+      .replaceAll('&#8211;', '–')
+      .replaceAll('&#039;', "'")
+      .replaceAll('&quot;', '"');
+
   Future<List<int>> _categoriesFor(Tour t) async {
     final slugs = <String>[
       {'hike': 'wanderung', 'moto': 'motorrad-touren', 'trip': 'im-urlaub'}[t.mapType] ?? 'wanderung',

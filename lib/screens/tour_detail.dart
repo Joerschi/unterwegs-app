@@ -35,6 +35,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
   late final _text = TextEditingController(text: widget.tour.text);
   late final _subtitle = TextEditingController(text: widget.tour.subtitle);
   late final _highlight = TextEditingController(text: widget.tour.highlight);
+  late final _tags = TextEditingController(text: widget.tour.tags.join(', '));
   bool _publish = false;
   int? _steps;
 
@@ -81,6 +82,7 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
     _text.dispose();
     _subtitle.dispose();
     _highlight.dispose();
+    _tags.dispose();
     super.dispose();
   }
 
@@ -89,7 +91,17 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
     t.text = _text.text;
     t.subtitle = _subtitle.text;
     t.highlight = _highlight.text;
+    t.tags = _parseTags(_tags.text);
     TourStore.instance.save(t);
+  }
+
+  static List<String> _parseTags(String s) {
+    final out = <String>[];
+    for (final x in s.split(RegExp(r'[,;#\n]'))) {
+      final v = x.trim();
+      if (v.isNotEmpty && !out.any((e) => e.toLowerCase() == v.toLowerCase())) out.add(v);
+    }
+    return out;
   }
 
   void _snack(String msg) =>
@@ -394,6 +406,10 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
       _text.text = g.website;
       t.text = g.website;
       t.instagram = g.instagram;
+      if (_tags.text.trim().isEmpty && g.webTags.isNotEmpty) {
+        _tags.text = g.webTags.join(', ');
+        t.tags = g.webTags;
+      }
       if (t.title.trim().isEmpty) {
         final first = g.instagram.split('\n').first.replaceAll(RegExp(r'[^\p{L}\p{N}\s–-]', unicode: true), '').trim();
         if (first.isNotEmpty) {
@@ -619,6 +635,20 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                     border: OutlineInputBorder(),
                   ),
                 ),
+                if (!t.wpExisting) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _tags,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Tags',
+                      hintText: 'z. B. Klewenalp, Wandern, Schweiz',
+                      helperText: 'Mit Komma trennen – „Texte vorschlagen“ füllt sie automatisch',
+                      border: OutlineInputBorder(),
+                    ),
+                    onChanged: (v) => t.tags = _parseTags(v),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 Text('ART (FÜR DIE KARTE AUF DER STARTSEITE)', style: tt.labelSmall),
                 const SizedBox(height: 6),

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.6.0
+- Tags für die Webseite: neues Feld „Tags“ in der Tour; „Texte vorschlagen“ füllt es automatisch (Gipfel/Orte, Wandern/Motorrad/Urlaub, Berge, Schweiz)
+- Beim Hochladen/Aktualisieren werden die Tags gesetzt; fehlende Tags legt die App auf der Webseite an
+
 ## 2.5.1
 - Fehler behoben: Nach dem Hochladen zeigte das Tagebuch einen veralteten Stand der Tour (ohne Titel, Strecke, „privat“). Die Liste lädt sich jetzt bei jeder Änderung automatisch neu
 - Abgleich mit der Webseite liest jede Tour frisch, statt einen alten Stand zurückzuspeichern; bei Verbindungsfehlern wird keine Verknüpfung mehr gelöscht

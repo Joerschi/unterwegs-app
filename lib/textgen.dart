@@ -54,7 +54,9 @@ class GeneratedTexts {
   final String website;
   final String instagram;
   final List<String> hashtags;
-  GeneratedTexts(this.website, this.instagram, this.hashtags);
+  /// Tags für den Webseiten-Beitrag (Orte, Art, Region)
+  final List<String> webTags;
+  GeneratedTexts(this.website, this.instagram, this.hashtags, [this.webTags = const []]);
 }
 
 /// Erstellt Textvorschläge aus den Tourdaten:
@@ -255,7 +257,30 @@ class TextGenerator {
     add(season.tag);
     add('Unterwegs');
 
-    return GeneratedTexts(b.toString().trim(), '${insta.toString().trim()}\n\n${tags.join(' ')}', tags);
+    // Tags für die Webseite – im Stil der eigenen Beiträge (Ort, Gipfel, Art, Schweiz)
+    final web = <String>[];
+    void w(String? x) {
+      final v = x?.trim();
+      if (v == null || v.isEmpty) return;
+      if (web.any((e) => e.toLowerCase() == v.toLowerCase())) return;
+      web.add(v);
+    }
+
+    w(top);
+    if (start != top) w(start);
+    if (end != start && end != top) w(end);
+    w(moto ? 'Motorrad' : t.mapType == 'trip' ? 'Urlaub' : 'Wandern');
+    if (!moto && (maxEle ?? 0) > 1500) w('Berge');
+    if (_inCh(t)) w('Schweiz');
+
+    return GeneratedTexts(
+        b.toString().trim(), '${insta.toString().trim()}\n\n${tags.join(' ')}', tags, web.take(8).toList());
+  }
+
+  static bool _inCh(Tour t) {
+    if (t.points.isEmpty) return true;
+    final p = t.points[t.points.length ~/ 2];
+    return p.lat > 45.8 && p.lat < 47.85 && p.lon > 5.9 && p.lon < 10.55;
   }
 
   static ({String adj, String tag}) _season(int m) {

@@ -108,6 +108,9 @@ class Tour {
   /// Untertitel (orange Zeile unter der Überschrift) und Highlight für die Info-Leiste
   String subtitle;
   String highlight;
+
+  /// Schlagwörter für den Beitrag (Tags auf der Webseite), z. B. Klewenalp, Wandern, Schweiz
+  List<String> tags;
   final DateTime created;
   final List<TrackPoint> points;
   final List<TourPhoto> photos;
@@ -152,6 +155,7 @@ class Tour {
     this.mapType = 'hike',
     this.subtitle = '',
     this.highlight = '',
+    List<String>? tags,
     required this.created,
     List<TrackPoint>? points,
     List<TourPhoto>? photos,
@@ -174,6 +178,7 @@ class Tour {
     this.wpModified,
     this.textOnlyInWp = false,
   })  : points = points ?? [],
+        tags = tags ?? [],
         photos = photos ?? [];
 
   factory Tour.create() {
@@ -196,6 +201,7 @@ class Tour {
         'mapType': mapType,
         'subtitle': subtitle,
         'highlight': highlight,
+        'tags': tags,
         'created': created.millisecondsSinceEpoch,
         'points': points.map((p) => p.toJson()).toList(),
         'photos': photos.map((p) => p.toJson()).toList(),
@@ -228,6 +234,7 @@ class Tour {
         mapType: (j['mapType'] as String?) ?? 'hike',
         subtitle: (j['subtitle'] as String?) ?? '',
         highlight: (j['highlight'] as String?) ?? '',
+        tags: ((j['tags'] as List?) ?? []).map((e) => e.toString()).toList(),
         created: DateTime.fromMillisecondsSinceEpoch(j['created'] as int),
         points: ((j['points'] as List?) ?? [])
             .map((p) => TrackPoint.fromJson(p as List<dynamic>))
