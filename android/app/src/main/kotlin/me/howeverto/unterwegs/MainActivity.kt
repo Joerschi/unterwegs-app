@@ -24,8 +24,17 @@ import java.io.ByteArrayOutputStream
  */
 // AudioServiceFragmentActivity = FlutterFragmentActivity + Radio im Hintergrund (just_audio_background)
 class MainActivity : AudioServiceFragmentActivity() {
+    // muss vor onStart angelegt werden (ActivityResult für die Strecken-Freigabe)
+    private val healthRoutes by lazy { HealthRoutes(this) }
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        healthRoutes // anlegen
+        super.onCreate(savedInstanceState)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        healthRoutes.attach(flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "unterwegs/system")
             .setMethodCallHandler { call, result ->
                 try {

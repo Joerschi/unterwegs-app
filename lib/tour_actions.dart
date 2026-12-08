@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'elevation.dart';
 import 'format.dart';
 import 'radio.dart';
 import 'screens/tracking.dart';
@@ -111,13 +112,20 @@ Future<Workout?> pickWorkout(BuildContext context, DateTime day) async {
 
 /// Übernimmt die Daten eines Trainings in eine bestehende Tour.
 Future<void> applyWorkout(Tour t, Workout w) async {
-  final steps = w.steps ?? await WorkoutService.stepsBetween(w.start, w.end);
+  final full = await WorkoutService.toTourFull(w);
   t.importId = w.id;
   t.importStart = w.start;
   t.importEnd = w.end;
-  t.importDistance = w.distance;
-  t.importCalories = w.calories;
-  t.importSteps = steps;
+  t.importDistance = full.importDistance;
+  t.importCalories = full.importCalories;
+  t.importSteps = full.importSteps;
+  // Strecke aus Samsung Health übernehmen, wenn die Tour noch keine eigene hat
+  if (!t.hasTrack && full.points.length >= 2) {
+    t.points.addAll(full.points);
+    try {
+      await ElevationService.correct(t);
+    } catch (_) {}
+  }
   if (t.activity.isEmpty) t.activity = w.type;
   if (t.source.isEmpty) t.source = 'Samsung Health';
   t.finished = true;

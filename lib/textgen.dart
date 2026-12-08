@@ -111,7 +111,8 @@ class TextGenerator {
       b.writeln();
     }
 
-    void head(String x) => para('## $x');
+    // Überschrift direkt über dem Absatz (ohne Leerzeile dazwischen)
+    void head(String x) => b.writeln('## ${x.trim()}');
 
     final moto = t.mapType == 'moto';
     final startTime = st.start ?? t.created;

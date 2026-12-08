@@ -28,6 +28,7 @@ if "ACCESS_FINE_LOCATION" not in s:
     <uses-permission android:name="android.permission.health.READ_DISTANCE"/>
     <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED"/>
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY"/>
+    <uses-permission android:name="android.permission.health.READ_EXERCISE_ROUTES"/>
 """
     s = re.sub(r'(<manifest[^>]*>)', r'\1' + perms, s, count=1)
     s = re.sub(r'android:label="[^"]*"', 'android:label="Unterwegs"', s, count=1)
@@ -140,3 +141,14 @@ if "unterwegs-radio" not in s:
 open(p, "w", encoding="utf-8").write(s)
 PY
 echo "Radio eingerichtet"
+
+# --- Zusätzliche Abhängigkeiten (Health-Connect-Strecken) ---
+G=android/app/build.gradle.kts
+grep -q unterwegs-deps "$G" || cat >> "$G" <<'GR'
+// unterwegs-deps: Health Connect (Samsung-Health-Strecken) + Coroutines
+dependencies {
+    implementation("androidx.health.connect:connect-client:1.1.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+}
+GR

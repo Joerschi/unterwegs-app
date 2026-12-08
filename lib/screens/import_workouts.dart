@@ -87,8 +87,12 @@ class _ImportWorkoutsScreenState extends State<ImportWorkoutsScreen> {
     var n = 0;
     Tour? last;
     for (final w in _all.where((w) => _selected.contains(w.id))) {
-      final steps = w.steps ?? await WorkoutService.stepsBetween(w.start, w.end);
-      last = WorkoutService.toTour(w, steps: steps);
+      last = await WorkoutService.toTourFull(w);
+      if (last.hasTrack) {
+        try {
+          await ElevationService.correct(last);
+        } catch (_) {}
+      }
       await TourStore.instance.save(last);
       n++;
     }

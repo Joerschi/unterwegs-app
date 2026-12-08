@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:health/health.dart';
 
 import 'models.dart';
@@ -135,6 +136,56 @@ class WorkoutService {
     }
     out.sort((a, b) => b.start.compareTo(a.start));
     return out;
+  }
+
+  static const _ch = MethodChannel('unterwegs/health');
+
+  /// GPS-Strecke des Trainings aus Health Connect (Samsung Health speichert sie mit,
+  /// wenn das Training mit GPS aufgezeichnet wurde). Beim ersten Mal fragt Android nach
+  /// der Freigabe. Leere Liste = keine Strecke vorhanden, null = Freigabe abgelehnt/Fehler.
+  static Future<List<TrackPoint>?> route(DateTime a, DateTime b) async {
+    try {
+      final r = await _ch.invokeMethod<List<dynamic>>(
+          'route', {'start': a.millisecondsSinceEpoch, 'end': b.millisecondsSinceEpoch});
+      if (r == null) return null;
+      return [
+        for (final m in r.cast<Map>())
+          TrackPoint(
+            lat: (m['lat'] as num).toDouble(),
+            lon: (m['lon'] as num).toDouble(),
+            ele: (m['ele'] as num?)?.toDouble() ?? 0,
+            time: DateTime.fromMillisecondsSinceEpoch((m['t'] as num).toInt()),
+          ),
+      ];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<double?> _sum(HealthDataType type, DateTime a, DateTime b) async {
+    try {
+      final d = await _health.getHealthDataFromTypes(types: [type], startTime: a, endTime: b);
+      var sum = 0.0;
+      for (final p in _health.removeDuplicates(d)) {
+        final v = p.value;
+        if (v is NumericHealthValue) sum += v.numericValue.toDouble();
+      }
+      return sum > 0 ? sum : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Ergänzt fehlende Werte (Distanz, Kalorien, Schritte) aus den Einzelmessungen
+  /// während des Trainings und holt die GPS-Strecke dazu.
+  static Future<Tour> toTourFull(Workout w) async {
+    final steps = w.steps ?? await stepsBetween(w.start, w.end);
+    final t = toTour(w, steps: steps);
+    t.importDistance ??= await _sum(HealthDataType.DISTANCE_DELTA, w.start, w.end);
+    t.importCalories ??= (await _sum(HealthDataType.TOTAL_CALORIES_BURNED, w.start, w.end))?.round();
+    final pts = await route(w.start, w.end);
+    if (pts != null && pts.length >= 2) t.points.addAll(pts);
+    return t;
   }
 
   static Future<int?> stepsBetween(DateTime a, DateTime b) async {

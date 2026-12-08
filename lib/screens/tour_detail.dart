@@ -317,7 +317,9 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
     await applyWorkout(t, w);
     if (!mounted) return;
     setState(() => _steps = t.importSteps ?? _steps);
-    _snack('Daten aus Samsung Health übernommen');
+    _snack(t.hasTrack
+        ? 'Daten und GPS-Strecke aus Samsung Health übernommen'
+        : 'Daten übernommen – das Training hat keine GPS-Strecke. Über ⋮ → GPX-Datei hinzufügen.');
   }
 
   Future<void> _addGpx() async {

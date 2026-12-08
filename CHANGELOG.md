@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.4.4
+- Samsung-Health-Trainings bringen jetzt ihre GPS-Strecke mit (Health Connect, beim ersten Mal fragt Android nach der Freigabe) – inkl. Höhenkorrektur swisstopo
+- Fehlende Distanz/Kalorien werden aus den Einzelmessungen während des Trainings ergänzt
+- Hinweis, wenn ein Training keine Strecke hat (dann GPX über ⋮ hinzufügen)
+- Textvorschlag: keine Leerzeile mehr zwischen Zwischenüberschrift und Absatz
+
 ## 2.4.3
 - Samsung-Health-Training übernehmen: Bei einem Training geht es jetzt direkt weiter zur Tour (Text, Fotos, Beitrag erstellen) – vorher blieb man in der Liste hängen
 - Schon übernommene Trainings sind antippbar und öffnen ihre Tour
