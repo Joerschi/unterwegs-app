@@ -452,9 +452,57 @@ class _DayCard extends StatelessWidget {
         : null;
     final hasPhoto = photo != null || tourPhoto != null;
     final preview = e.text.trim().isNotEmpty ? e.text.trim().split('\n').first : '';
-    if (day.tours.length == 1 && preview.isEmpty && e.photos.isEmpty && day.tours.first.photos.isNotEmpty) {
-      return _TourHeroCard(tour: day.tours.first, mood: e.mood, onTap: () => onTour(day.tours.first),
+    // Ein Tag mit einer Tour (mit Fotos): die Tour bleibt die grosse Karte,
+    // der Tagebuch-Eintrag erscheint als schlanke Zeile darunter.
+    if (day.tours.length == 1 && day.tours.first.photos.isNotEmpty) {
+      final hero = _TourHeroCard(
+          tour: day.tours.first,
+          mood: e.mood,
+          onTap: () => onTour(day.tours.first),
           onLong: () => onDeleteTour(day.tours.first));
+      if (preview.isEmpty && e.photos.isEmpty) return hero;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        hero,
+        Transform.translate(
+          offset: const Offset(0, -6),
+          child: Card(
+            clipBehavior: Clip.antiAlias,
+            margin: const EdgeInsets.only(bottom: 10),
+            child: InkWell(
+              onTap: onOpen,
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Row(children: [
+                  if (photo != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: SizedBox(
+                          width: 56, height: 56, child: PhotoThumb(assetId: photo.assetId, path: photo.path, size: 160)),
+                    )
+                  else
+                    const SizedBox(width: 56, height: 56, child: Icon(Icons.menu_book_outlined)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('TAGEBUCH', style: Brand.kicker(size: 11)),
+                      if (preview.isNotEmpty) Text(preview, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      if (e.photos.isNotEmpty || (e.steps ?? 0) > 0)
+                        Text(
+                          [
+                            if (e.photos.isNotEmpty) '📷 ${e.photos.length}',
+                            if ((e.steps ?? 0) > 0) '👣 ${e.steps}',
+                          ].join('   '),
+                          style: tt.bodySmall,
+                        ),
+                    ]),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ]);
     }
 
     return Card(

@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.10.2
+- Tagebuch-Ansicht: Hat ein Tag eine Tour mit Fotos, bleibt die Tour die grosse Karte – der Tagebuch-Eintrag erscheint als schlanke Zeile darunter (vorher verdrängte das Tagebuch-Foto die Tour)
+
 ## 2.10.1
 - Fehler behoben: Nach „Datum ändern“ blieb der Eintrag am alten Tag als Kopie stehen
 - Eintrag löschen entfernt Fotos nur noch, wenn kein anderer Eintrag sie verwendet
