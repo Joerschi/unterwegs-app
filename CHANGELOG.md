@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.10.0
+- Neue persönliche Sticker in 3D: Helm mit verspiegeltem Iridium-Visier (geschlossen) bzw. hochgeklappt mit Gesicht, orange-schwarz-weisser Lederkombi, schwarze Handschuhe (Peace, OK, Daumen hoch) – plus 3D-Gipfel, Gipfelkreuz, Wanderschuh, Töff, Pass, Sonne und Bass
+
 ## 2.9.0
 - Story-Editor neu: Titel frei eingeben, Farbe/Grösse/GROSS wählen und mit dem Finger verschieben (oder Oben/Mitte/Unten); Sticker ebenfalls verschiebbar
 - Datum, Schritte und jede andere Angabe einzeln ein-/ausblendbar, HOWEVERTO.ME optional, Bild wählbar (auch ohne Foto)

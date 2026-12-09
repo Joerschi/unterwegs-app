@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 /// Farben und Schriften wie auf howeverto.me
@@ -78,7 +77,7 @@ class Brand {
   }
 }
 
-/// Eigene Sticker im Stil der Webseite (assets/stickers/*.svg)
+/// Eigene 3D-Sticker (assets/stickers/*.png, erzeugt mit tool/stickers3d/gen3d.py)
 class Stickers {
   static const moods = ['mood_mega', 'mood_zwinker', 'mood_passt', 'mood_muede', 'mood_mies'];
   static const extras = ['peace', 'ok', 'helm51', 'gipfel', 'kreuz', 'schuh', 'toeff', 'pass', 'sonne', 'bass'];
@@ -119,7 +118,9 @@ class Sticker extends StatelessWidget {
         child: Center(child: Text(name, style: TextStyle(fontSize: size * 0.7))),
       );
     }
-    return SvgPicture.asset('assets/stickers/$name.svg', width: size, height: size);
+    // 3D-Sticker als PNG (512 px) – Verläufe, Glanz und Schatten gehen mit SVG in Flutter nicht
+    return Image.asset('assets/stickers/$name.png',
+        width: size, height: size, filterQuality: FilterQuality.medium, gaplessPlayback: true);
   }
 }
 
