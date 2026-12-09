@@ -12,6 +12,7 @@ import '../models.dart';
 import '../photos.dart';
 import '../steps.dart';
 import '../storage.dart';
+import '../textgen.dart';
 import '../theme.dart';
 import 'share_card.dart';
 import 'tour_detail.dart';
@@ -197,22 +198,85 @@ class _DiaryEntryScreenState extends State<DiaryEntryScreen> {
     }
     final facts = <String>[
       for (final t in _tours) ...[
-        '🥾 ${fmtDistance(t.stats.distance)}',
+        '${t.mapType == 'moto' ? '🏍' : '🥾'} ${fmtDistance(t.stats.distance)}',
         '↑ ${t.stats.ascent.round()} m',
       ],
-      if (e.steps != null) '👣 ${e.steps} Schritte',
+      if (e.steps != null && e.steps! > 0) '👣 ${e.steps} Schritte',
     ];
     if (!mounted) return;
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => ShareCardScreen(
-        title: _tours.isNotEmpty ? _tours.first.displayTitle : fmtLongDate(e.date).split(', ').last,
-        subtitle: _tours.isNotEmpty ? fmtLongDate(e.date) : '',
+        title: _tours.isNotEmpty ? _tours.first.displayTitle : '',
+        subtitle: fmtLongDate(e.date),
         facts: facts,
         photos: files,
         text: e.text,
         sticker: e.mood,
+        suggestText: _suggestText,
       ),
     ));
+  }
+
+  /// Kurzer Textvorschlag für den Tag (aus Touren, Stimmung, Schritten, Foto-Notizen)
+  Future<String> _suggestText() async {
+    final e = _e!;
+    if (_tours.isNotEmpty) {
+      final g = await TextGenerator.forTour(_tours.first, steps: e.steps);
+      // Instagram-Text ohne Hashtags
+      return g.instagram.split('\n').where((l) => !l.trim().startsWith('#')).join('\n').trim();
+    }
+    final mood = Stickers.labels[e.mood];
+    final caps = e.photos.map((p) => p.caption.trim()).where((c) => c.isNotEmpty).take(3).toList();
+    final parts = <String>[
+      switch (e.mood) {
+        'mood_mega' => 'Was für ein Tag! 🤩',
+        'mood_zwinker' => 'Ein Tag mit Augenzwinkern 😉',
+        'mood_passt' => 'Passt – ein richtig guter Tag.',
+        'mood_muede' => 'Müde, aber zufrieden.',
+        'mood_mies' => 'Nicht jeder Tag ist ein Gipfel – auch das gehört dazu.',
+        _ => mood != null ? '$mood!' : 'Ein Tag, den ich festhalten möchte.',
+      },
+      if (caps.isNotEmpty) caps.join(' · '),
+      if (e.steps != null && e.steps! > 8000) '${e.steps} Schritte – die Beine wissen, was sie getan haben.',
+    ];
+    return parts.join('\n');
+  }
+
+  Future<void> _changeDate() async {
+    final e = _e!;
+    final d = await showDatePicker(
+      context: context,
+      initialDate: e.date,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+      helpText: 'Eintrag verschieben auf',
+    );
+    if (d == null || DiaryEntry.keyFor(d) == e.day) return;
+    _save();
+    await DiaryStore.instance.move(e, d);
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => DiaryEntryScreen(day: d)));
+  }
+
+  Future<void> _delete() async {
+    final e = _e!;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Eintrag löschen?'),
+        content: Text('Text, Stimmung und Fotos vom ${fmtLongDate(e.date)} werden aus dem Tagebuch entfernt. '
+            'Touren an diesem Tag bleiben erhalten, die Fotos in deiner Galerie auch.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Abbrechen')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Löschen')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    _debounce?.cancel();
+    await DiaryStore.instance.delete(e);
+    _e = null; // nicht beim Schliessen wieder speichern
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -229,6 +293,18 @@ class _DiaryEntryScreenState extends State<DiaryEntryScreen> {
               tooltip: 'Als Story teilen',
               icon: const Icon(Icons.ios_share),
               onPressed: _share,
+            ),
+          if (e != null)
+            PopupMenuButton<String>(
+              onSelected: (v) {
+                if (v == 'date') _changeDate();
+                if (v == 'delete') _delete();
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'date', child: ListTile(leading: Icon(Icons.event), title: Text('Datum ändern'))),
+                PopupMenuItem(
+                    value: 'delete', child: ListTile(leading: Icon(Icons.delete_outline), title: Text('Eintrag löschen'))),
+              ],
             ),
         ],
       ),
@@ -285,6 +361,19 @@ class _DiaryEntryScreenState extends State<DiaryEntryScreen> {
                   decoration: const InputDecoration(
                     hintText: 'Was hast du heute erlebt?',
                     border: OutlineInputBorder(),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () async {
+                      final t = await _suggestText();
+                      if (!mounted) return;
+                      setState(() => _text.text = _text.text.trim().isEmpty ? t : '${_text.text.trim()}\n\n$t');
+                      _save();
+                    },
+                    icon: const Icon(Icons.auto_awesome, size: 18),
+                    label: const Text('Text vorschlagen'),
                   ),
                 ),
                 const SizedBox(height: 16),

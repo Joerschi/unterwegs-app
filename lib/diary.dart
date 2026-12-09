@@ -128,6 +128,23 @@ class DiaryStore {
     await tmp.rename(f.path);
   }
 
+  /// Eintrag auf einen anderen Tag verschieben. Gibt es dort schon einen Eintrag,
+  /// werden Text und Fotos angehängt. Liefert den Eintrag am neuen Tag.
+  Future<DiaryEntry> move(DiaryEntry e, DateTime newDay) async {
+    final target = await load(newDay);
+    if (target.day == e.day) return e;
+    if (e.text.trim().isNotEmpty) {
+      target.text = target.text.trim().isEmpty ? e.text : '${target.text.trim()}\n\n${e.text.trim()}';
+    }
+    if (target.mood.isEmpty) target.mood = e.mood;
+    target.photos.addAll(e.photos);
+    // Schritte gehören zum Tag – nicht mitnehmen
+    await save(target);
+    final f = File('${(await _dir()).path}/${e.day}.json');
+    if (await f.exists()) await f.delete();
+    return target;
+  }
+
   Future<void> delete(DiaryEntry e) async {
     final f = File('${(await _dir()).path}/${e.day}.json');
     if (await f.exists()) await f.delete();

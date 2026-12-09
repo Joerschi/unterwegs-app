@@ -526,7 +526,13 @@ class _TourDetailScreenState extends State<TourDetailScreen> {
                   if (_steps != null && _steps! > 0) '👣 $_steps',
                 ],
                 photos: t.photos.map((p) => File(p.path)).toList(),
-                text: t.text,
+                text: t.instagram.isNotEmpty
+                    ? t.instagram.split('\n').where((l) => !l.trim().startsWith('#')).join('\n').trim()
+                    : '',
+                suggestText: () async {
+                  final g = await TextGenerator.forTour(t, steps: _steps);
+                  return g.instagram.split('\n').where((l) => !l.trim().startsWith('#')).join('\n').trim();
+                },
               ),
             ));
           },

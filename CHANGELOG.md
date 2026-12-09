@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.9.0
+- Story-Editor neu: Titel frei eingeben, Farbe/Grösse/GROSS wählen und mit dem Finger verschieben (oder Oben/Mitte/Unten); Sticker ebenfalls verschiebbar
+- Datum, Schritte und jede andere Angabe einzeln ein-/ausblendbar, HOWEVERTO.ME optional, Bild wählbar (auch ohne Foto)
+- Text in der Story bearbeiten und „Text vorschlagen“
+- Tagebuch: Eintrag löschen und Datum ändern (rückwirkend verschieben, bestehender Eintrag am Zieltag wird ergänzt), „Text vorschlagen“
+
 ## 2.8.0
 - Headset: Sobald sich das gewählte Bluetooth-Headset (z. B. im Helm) verbindet, startet das Radio oder die Motorrad-Tour (Einstellungen → Moto-Start). Ist die App geschlossen, erscheint eine Benachrichtigung mit „▶ Radio“ / „🏍 Moto-Tour“
 - Headset getrennt → Radio stoppt (spielt nicht aus dem Handy-Lautsprecher weiter)
