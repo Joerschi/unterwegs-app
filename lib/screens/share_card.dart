@@ -49,7 +49,9 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
   final _key = GlobalKey();
   late final _title = TextEditingController(text: widget.title);
   late final _text = TextEditingController(text: widget.text);
-  int _photo = 0; // -1 = kein Foto
+  int _photo = 0; // -1 = kein Foto (Einzelbild)
+  bool _collage = false;
+  final List<int> _sel = []; // Auswahl für Collage / Serie (Reihenfolge = Antippen)
   bool _showDate = true;
   bool _showText = false;
   bool _showBrand = true;
@@ -66,7 +68,11 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.photos.isEmpty) _photo = -1;
+    if (widget.photos.isEmpty) {
+      _photo = -1;
+    } else {
+      _sel.add(0);
+    }
   }
 
   @override
@@ -76,16 +82,57 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
     super.dispose();
   }
 
+  Future<XFile> _capture(int n) async {
+    final boundary = _key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: 1080 / boundary.size.width);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    final dir = await getTemporaryDirectory();
+    final f = File('${dir.path}/unterwegs-story-${DateTime.now().millisecondsSinceEpoch}-$n.png');
+    await f.writeAsBytes(bytes!.buffer.asUint8List());
+    return XFile(f.path, mimeType: 'image/png');
+  }
+
+  /// Einzelbild oder – bei mehreren ausgewählten Fotos – auf Wunsch eine Serie (je Foto ein Story-Bild)
   Future<void> _share() async {
+    var series = false;
+    if (!_collage && _sel.length > 1) {
+      final r = await showModalBottomSheet<String>(
+        context: context,
+        builder: (c) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(
+              leading: const Icon(Icons.image_outlined),
+              title: const Text('Nur dieses Bild teilen'),
+              onTap: () => Navigator.pop(c, 'one'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.burst_mode_outlined),
+              title: Text('Als Serie teilen (${_sel.length} Story-Bilder)'),
+              subtitle: const Text('Jedes ausgewählte Foto mit gleichem Titel und Stil'),
+              onTap: () => Navigator.pop(c, 'all'),
+            ),
+          ]),
+        ),
+      );
+      if (r == null) return;
+      series = r == 'all';
+    }
     setState(() => _busy = true);
     try {
-      final boundary = _key.currentContext!.findRenderObject() as RenderRepaintBoundary;
-      final image = await boundary.toImage(pixelRatio: 1080 / boundary.size.width);
-      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-      final dir = await getTemporaryDirectory();
-      final f = File('${dir.path}/unterwegs-story-${DateTime.now().millisecondsSinceEpoch}.png');
-      await f.writeAsBytes(bytes!.buffer.asUint8List());
-      await SharePlus.instance.share(ShareParams(files: [XFile(f.path, mimeType: 'image/png')]));
+      final files = <XFile>[];
+      if (series) {
+        final keep = _photo;
+        for (var i = 0; i < _sel.length; i++) {
+          setState(() => _photo = _sel[i]);
+          await WidgetsBinding.instance.endOfFrame;
+          await Future<void>.delayed(const Duration(milliseconds: 250)); // Bild laden lassen
+          files.add(await _capture(i));
+        }
+        setState(() => _photo = keep);
+      } else {
+        files.add(await _capture(0));
+      }
+      await SharePlus.instance.share(ShareParams(files: files));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Teilen fehlgeschlagen: $e')));
@@ -112,6 +159,7 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
   @override
   Widget build(BuildContext context) {
     final photo = _photo < 0 || widget.photos.isEmpty ? null : widget.photos[_photo % widget.photos.length];
+    final collage = _collage ? [for (final i in _sel.take(4)) widget.photos[i]] : <File>[];
     return DefaultTabController(
       length: 4,
       child: Scaffold(
@@ -139,6 +187,7 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
                     key: _key,
                     child: _Card(
                       photo: photo,
+                      collage: collage,
                       title: _upper ? _title.text.toUpperCase() : _title.text,
                       subtitle: _showDate ? widget.subtitle : '',
                       facts: [for (var i = 0; i < widget.facts.length; i++) if (_facts.contains(i)) widget.facts[i]],
@@ -285,10 +334,35 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
       ]);
 
   Widget _imageTab() => ListView(padding: const EdgeInsets.all(12), children: [
+        if (widget.photos.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(value: false, label: Text('Ein Bild'), icon: Icon(Icons.crop_portrait)),
+                ButtonSegment(value: true, label: Text('Collage'), icon: Icon(Icons.grid_view)),
+              ],
+              selected: {_collage},
+              onSelectionChanged: (v) => setState(() {
+                _collage = v.first;
+                if (_collage && _sel.length < 2) {
+                  _sel
+                    ..clear()
+                    ..addAll(List.generate(widget.photos.length.clamp(0, 4), (i) => i));
+                }
+              }),
+            ),
+          ),
+        Text(
+            _collage
+                ? 'Bis zu 4 Fotos antippen (Reihenfolge = Antippen)'
+                : 'Foto antippen – mehrere markieren, um sie als Serie zu teilen (lange drücken)',
+            style: const TextStyle(fontSize: 12)),
+        const SizedBox(height: 6),
         SizedBox(
           height: 72,
           child: ListView(scrollDirection: Axis.horizontal, children: [
-            _thumb(-1, null),
+            if (!_collage) _thumb(-1, null),
             for (var i = 0; i < widget.photos.length; i++) _thumb(i, widget.photos[i]),
           ]),
         ),
@@ -315,14 +389,44 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
         ),
       ]);
 
-  Widget _thumb(int i, File? f) => GestureDetector(
-        onTap: () => setState(() => _photo = i),
-        child: Container(
+  void _toggleSel(int i) {
+    if (i < 0) return;
+    if (_sel.contains(i)) {
+      if (_sel.length > 1) _sel.remove(i);
+    } else if (!_collage || _sel.length < 4) {
+      _sel.add(i);
+    }
+  }
+
+  Widget _thumb(int i, File? f) {
+    final active = _collage ? _sel.contains(i) : _photo == i;
+    final num = _sel.indexOf(i);
+    return GestureDetector(
+        onTap: () => setState(() {
+          if (_collage) {
+            _toggleSel(i);
+          } else {
+            _photo = i;
+            if (i >= 0 && !_sel.contains(i)) {
+              _sel
+                ..clear()
+                ..add(i);
+            }
+          }
+        }),
+        onLongPress: () => setState(() {
+          if (!_collage) {
+            _toggleSel(i);
+            if (i >= 0) _photo = i;
+          }
+        }),
+        child: Stack(children: [
+        Container(
           margin: const EdgeInsets.only(right: 6),
           width: 56,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _photo == i ? Brand.orange : Colors.transparent, width: 3),
+            border: Border.all(color: active ? Brand.orange : Colors.transparent, width: 3),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(5),
@@ -332,11 +436,24 @@ class _ShareCardScreenState extends State<ShareCardScreen> {
                 : Image.file(f, fit: BoxFit.cover, cacheWidth: 160),
           ),
         ),
-      );
+        if (num >= 0 && (_collage || _sel.length > 1))
+          Positioned(
+            right: 10,
+            top: 4,
+            child: CircleAvatar(
+              radius: 10,
+              backgroundColor: Brand.orange,
+              child: Text('${num + 1}', style: const TextStyle(fontSize: 11, color: Colors.white)),
+            ),
+          ),
+      ]),
+    );
+  }
 }
 
 class _Card extends StatelessWidget {
   final File? photo;
+  final List<File> collage;
   final String title, subtitle, text;
   final List<String> facts;
   final String sticker;
@@ -348,6 +465,7 @@ class _Card extends StatelessWidget {
 
   const _Card({
     this.photo,
+    this.collage = const [],
     required this.title,
     required this.subtitle,
     required this.facts,
@@ -361,6 +479,26 @@ class _Card extends StatelessWidget {
     required this.onMoveBlock,
     required this.onMoveSticker,
   });
+
+  static Widget _img(File f) => Image.file(f, fit: BoxFit.cover, width: double.infinity, height: double.infinity);
+
+  /// 2 = übereinander, 3 = gross oben + 2 unten, 4 = Raster
+  static Widget _collageView(List<File> p, double gap) {
+    Widget col(List<Widget> c) => Column(children: [
+          for (var i = 0; i < c.length; i++) ...[if (i > 0) SizedBox(height: gap), Expanded(child: c[i])]
+        ]);
+    Widget row(List<Widget> c) => Row(children: [
+          for (var i = 0; i < c.length; i++) ...[if (i > 0) SizedBox(width: gap), Expanded(child: c[i])]
+        ]);
+    return ColoredBox(
+      color: Colors.white,
+      child: switch (p.length) {
+        2 => col([_img(p[0]), _img(p[1])]),
+        3 => col([_img(p[0]), row([_img(p[1]), _img(p[2])])]),
+        _ => col([row([_img(p[0]), _img(p[1])]), row([_img(p[2]), _img(p[3])])]),
+      },
+    );
+  }
 
   Alignment _move(Alignment a, Offset d, Size s) => Alignment(
         (a.x + d.dx / (s.width / 2)).clamp(-1.0, 1.0),
@@ -376,7 +514,9 @@ class _Card extends StatelessWidget {
       return ClipRRect(
         borderRadius: BorderRadius.circular(12 * u),
         child: Stack(fit: StackFit.expand, children: [
-          if (photo != null)
+          if (collage.length >= 2)
+            _collageView(collage, 3 * u)
+          else if (photo != null)
             Image.file(photo!, fit: BoxFit.cover)
           else
             const DecoratedBox(

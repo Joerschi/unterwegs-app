@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.1
+- Fehler behoben: Nach „Datum ändern“ blieb der Eintrag am alten Tag als Kopie stehen
+- Eintrag löschen entfernt Fotos nur noch, wenn kein anderer Eintrag sie verwendet
+- Story: Collage aus 2–4 Fotos und „Als Serie teilen“ (mehrere Story-Bilder auf einmal)
+
 ## 2.10.0
 - Neue persönliche Sticker in 3D: Helm mit verspiegeltem Iridium-Visier (geschlossen) bzw. hochgeklappt mit Gesicht, orange-schwarz-weisser Lederkombi, schwarze Handschuhe (Peace, OK, Daumen hoch) – plus 3D-Gipfel, Gipfelkreuz, Wanderschuh, Töff, Pass, Sonne und Bass
 

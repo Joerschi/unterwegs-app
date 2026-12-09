@@ -148,8 +148,14 @@ class DiaryStore {
   Future<void> delete(DiaryEntry e) async {
     final f = File('${(await _dir()).path}/${e.day}.json');
     if (await f.exists()) await f.delete();
+    // Fotos nur löschen, wenn kein anderer Eintrag sie noch verwendet
+    final used = <String>{
+      for (final o in await loadAll())
+        for (final p in o.photos)
+          if (p.path != null) p.path!,
+    };
     for (final p in e.photos) {
-      if (p.path != null) {
+      if (p.path != null && !used.contains(p.path)) {
         final pf = File(p.path!);
         if (await pf.exists()) await pf.delete();
       }

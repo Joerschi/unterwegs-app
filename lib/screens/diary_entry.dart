@@ -253,7 +253,9 @@ class _DiaryEntryScreenState extends State<DiaryEntryScreen> {
     );
     if (d == null || DiaryEntry.keyFor(d) == e.day) return;
     _save();
+    _debounce?.cancel();
     await DiaryStore.instance.move(e, d);
+    _e = null; // alter Tag darf beim Schliessen nicht wieder gespeichert werden
     if (!mounted) return;
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => DiaryEntryScreen(day: d)));
   }
